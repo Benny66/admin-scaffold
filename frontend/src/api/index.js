@@ -24,6 +24,18 @@ export const getRole = (id) => request.get(`/roles/${id}`)
 export const createRole = (data) => request.post('/roles', data)
 export const updateRole = (id, data) => request.put(`/roles/${id}`, data)
 export const deleteRole = (id) => request.delete(`/roles/${id}`)
+// 角色数据范围：本期一套配置落在 resource='*'，该字段不出现在界面上（见 design 三）
+// 无规则时后端返回 { resource: '*', scope: '', dept_ids: [] }
+export const getRoleDataScope = (roleId) => request.get(`/roles/${roleId}/data-scope`)
+export const setRoleDataScope = (roleId, data) => request.put(`/roles/${roleId}/data-scope`, data)
+
+// ==================== 部门管理 ====================
+// 部门树是部门选择器的唯一数据源：用户页与角色「自定义部门数据」都必须复用
+// getDepartmentTree()，不得再定义第二套取数函数（避免两份树不同步）。
+export const getDepartmentTree = () => request.get('/departments/tree')
+export const createDepartment = (data) => request.post('/departments', data)
+export const updateDepartment = (id, data) => request.put(`/departments/${id}`, data)
+export const deleteDepartment = (id) => request.delete(`/departments/${id}`)
 
 // ==================== 权限管理 ====================
 export const getPermissionList = (params) => request.get('/permissions', { params })

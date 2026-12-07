@@ -64,6 +64,24 @@
         <el-form-item label="排序">
           <el-input-number v-model="form.sort" :min="0" />
         </el-form-item>
+        <!-- 数据范围：并入角色弹窗，不新增独立菜单；resource 字段不出现在界面上 -->
+        <el-form-item v-if="isEdit" label="数据范围">
+          <el-select v-model="form.scope" placeholder="未配置（全量）" style="width: 100%">
+            <el-option v-for="opt in scopeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+          <el-tree
+            v-if="form.scope === 'custom'"
+            ref="deptTreeRef"
+            class="scope-tree"
+            :data="deptTree"
+            show-checkbox
+            check-strictly
+            node-key="id"
+            :props="{ label: 'name', children: 'children' }"
+            default-expand-all
+          />
+          <div class="scope-tip">未配置 = 全量可见；本部门档要求用户已归属部门，否则列表为空</div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -95,6 +113,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getRoleList, createRole, updateRole, deleteRole,
   getAllPermissions, getRolePermissions, assignPermissionsToRole,
+  getDepartmentTree, getRoleDataScope, setRoleDataScope,
 } from '@/api'
 
 const list = ref([])
@@ -105,7 +124,19 @@ const query = reactive({ page: 1, page_size: 10, keyword: '' })
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const submitting = ref(false)
-const form = reactive({ id: null, name: '', code: '', description: '', sort: 0 })
+const form = reactive({ id: null, name: '', code: '', description: '', sort: 0, scope: '' })
+
+// 五档文案必须与 specs/data-scope/spec.md 的语义表逐条对应，顺序即 spec 表顺序
+const scopeOptions = [
+  { label: '全部数据', value: 'all' },
+  { label: '本部门及下级数据', value: 'dept_and_child' },
+  { label: '本部门数据', value: 'dept' },
+  { label: '仅本人数据', value: 'self' },
+  { label: '自定义部门数据', value: 'custom' },
+]
+
+const deptTree = ref([])
+const deptTreeRef = ref(null)
 
 const assignVisible = ref(false)
 const assignRoleId = ref(null)
@@ -138,13 +169,45 @@ function handlePageChange(p) {
 
 function openCreate() {
   isEdit.value = false
-  Object.assign(form, { id: null, name: '', code: '', description: '', sort: 0 })
+  Object.assign(form, { id: null, name: '', code: '', description: '', sort: 0, scope: '' })
   dialogVisible.value = true
 }
-function openEdit(row) {
+async function openEdit(row) {
   isEdit.value = true
-  Object.assign(form, { id: row.id, name: row.name, code: row.code, description: row.description, sort: row.sort })
+  Object.assign(form, {
+    id: row.id, name: row.name, code: row.code, description: row.description, sort: row.sort, scope: '',
+  })
   dialogVisible.value = true
+  await loadDeptTree()
+  try {
+    // 无规则的存量角色：后端返回 scope 空串 → 界面显示「未配置（全量）」占位，
+    // 不得替管理员默认选中某一档（尤其不能默认 self）
+    const res = await getRoleDataScope(row.id)
+    form.scope = res.data?.scope || ''
+    setTimeout(() => {
+      deptTreeRef.value?.setCheckedKeys(res.data?.dept_ids || [])
+    }, 100)
+  } catch (e) {
+    form.scope = ''
+  }
+}
+
+// 部门树是唯一数据源，一次会话内只取一次
+async function loadDeptTree() {
+  if (deptTree.value.length > 0) return
+  try {
+    const res = await getDepartmentTree()
+    deptTree.value = res.data || []
+  } catch (e) {
+    // 无 departments:view 时选择器为空，不影响角色本身的编辑
+    deptTree.value = []
+  }
+}
+
+// 只有 custom 档携带部门集合；其余档位固定不传（后端会清空历史集合）
+function collectDeptIds() {
+  if (form.scope !== 'custom') return []
+  return deptTreeRef.value?.getCheckedKeys() || []
 }
 
 async function handleSubmit() {
@@ -152,10 +215,20 @@ async function handleSubmit() {
     ElMessage.warning('请填写角色名和编码')
     return
   }
+  // custom 档必须至少选一个部门（后端也会拒，但先拦一次省一个来回）
+  if (isEdit.value && form.scope === 'custom' && collectDeptIds().length === 0) {
+    ElMessage.warning('自定义部门数据至少选择一个部门')
+    return
+  }
   submitting.value = true
   try {
     if (isEdit.value) {
       await updateRole(form.id, { name: form.name, description: form.description, sort: form.sort })
+      // 角色更新成功后再落范围配置；scope 为空串代表管理员未配置过，
+      // 不提交（后端只接受五档取值，空串会被按「无效档位」拒绝）
+      if (form.scope) {
+        await setRoleDataScope(form.id, { scope: form.scope, dept_ids: collectDeptIds() })
+      }
       ElMessage.success('更新成功')
     } else {
       await createRole({ name: form.name, code: form.code, description: form.description, sort: form.sort })
@@ -233,5 +306,20 @@ onMounted(() => {
 .pagination {
   margin-top: 16px;
   justify-content: flex-end;
+}
+.scope-tree {
+  margin-top: 8px;
+  width: 100%;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  padding: 4px;
+}
+.scope-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
 }
 </style>

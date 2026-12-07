@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"base-backend/models"
 	"base-backend/services"
 	"base-backend/utils"
 
@@ -53,7 +54,10 @@ func GetUserInfo(c *gin.Context) {
 		return
 	}
 
-	user, err := services.GetUser(userID)
+	// 这里是「本人」语义：行已由 token 里的 userID 唯一确定，不叠加数据范围约束
+	// （无归属部门的用户也必须能读到自己的信息）。故显式传 All=true，而不是靠 nil
+	// 走 fail-closed 的空集——nil 在本接口会导致「所有非管理员都读不到自己」。
+	user, err := services.GetUser(userID, &models.DataScope{All: true})
 	if err != nil {
 		utils.Fail(c, 404, err.Error())
 		return

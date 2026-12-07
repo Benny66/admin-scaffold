@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"base-backend/middleware"
 	"base-backend/models"
 	"base-backend/services"
 	"base-backend/utils"
@@ -14,7 +15,9 @@ func GetUserList(c *gin.Context) {
 	page, pageSize := utils.GetPageParams(c.Query("page"), c.Query("page_size"))
 	keyword := c.Query("keyword")
 
-	users, total, err := services.GetUserList(page, pageSize, keyword)
+	// 数据范围由 DataScope 中间件解析后放进 context，这里是唯一的「桥」：
+	// controllers 禁触 gorm，services 禁触 gin，故范围只能以普通值透传。
+	users, total, err := services.GetUserList(page, pageSize, keyword, middleware.GetDataScope(c))
 	if err != nil {
 		utils.Fail(c, 500, err.Error())
 		return
@@ -30,8 +33,9 @@ func GetUser(c *gin.Context) {
 		return
 	}
 
-	user, err := services.GetUser(uint(id))
+	user, err := services.GetUser(uint(id), middleware.GetDataScope(c))
 	if err != nil {
+		// 范围外与不存在同一条错误、同一个 404，避免用响应差异探测记录是否存在（design D7）。
 		utils.Fail(c, 404, err.Error())
 		return
 	}
@@ -49,6 +53,7 @@ func CreateUser(c *gin.Context) {
 		Status   int    `json:"status"`
 		Remark   string `json:"remark"`
 		RoleIDs  []uint `json:"role_ids"`
+		DeptID   uint   `json:"dept_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.Fail(c, 400, "参数错误: "+err.Error())
@@ -69,7 +74,8 @@ func CreateUser(c *gin.Context) {
 		Remark:   req.Remark,
 	}
 
-	if err := services.CreateUser(user, req.RoleIDs); err != nil {
+	// dept_id = 0 表示未归属任何部门（合法值），部门校验在 services 层做。
+	if err := services.CreateUser(user, req.RoleIDs, req.DeptID); err != nil {
 		utils.Fail(c, 400, err.Error())
 		return
 	}
@@ -91,6 +97,8 @@ func UpdateUser(c *gin.Context) {
 		Status   *int   `json:"status"`
 		Remark   string `json:"remark"`
 		RoleIDs  []uint `json:"role_ids"`
+		// 指针：区分「未传」（不动所属部门）与「传 0」（清空归属）。
+		DeptID *uint `json:"dept_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.Fail(c, 400, "参数错误: "+err.Error())
@@ -107,7 +115,7 @@ func UpdateUser(c *gin.Context) {
 		updates["status"] = *req.Status
 	}
 
-	if err := services.UpdateUser(uint(id), updates, req.RoleIDs); err != nil {
+	if err := services.UpdateUser(uint(id), updates, req.RoleIDs, req.DeptID); err != nil {
 		utils.Fail(c, 400, err.Error())
 		return
 	}

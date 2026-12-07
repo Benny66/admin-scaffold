@@ -24,6 +24,9 @@
         <el-table-column prop="real_name" label="姓名" width="100" />
         <el-table-column prop="email" label="邮箱" />
         <el-table-column prop="phone" label="手机号" width="130" />
+        <el-table-column label="所属部门" width="140">
+          <template #default="{ row }">{{ row.dept?.name || '-' }}</template>
+        </el-table-column>
         <el-table-column label="角色" width="160">
           <template #default="{ row }">
             <el-tag v-for="r in row.roles" :key="r.id" size="small" style="margin-right: 4px">
@@ -80,6 +83,20 @@
         <el-form-item label="手机号">
           <el-input v-model="form.phone" />
         </el-form-item>
+        <el-form-item label="所属部门">
+          <!-- 清空即 dept_id = 0（不归属任何部门）；数据源复用 getDepartmentTree() -->
+          <el-tree-select
+            v-model="form.dept_id"
+            :data="deptTree"
+            :props="{ label: 'name', children: 'children' }"
+            node-key="id"
+            check-strictly
+            clearable
+            default-expand-all
+            placeholder="不选择则不归属任何部门"
+            style="width: 100%"
+          />
+        </el-form-item>
         <el-form-item label="角色">
           <el-select v-model="form.role_ids" multiple placeholder="请选择角色" style="width: 100%">
             <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
@@ -102,13 +119,14 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getUserList, createUser, updateUser, deleteUser, resetPassword, toggleUserStatus,
-  getAllRoles,
+  getAllRoles, getDepartmentTree,
 } from '@/api'
 
 const list = ref([])
 const total = ref(0)
 const loading = ref(false)
 const allRoles = ref([])
+const deptTree = ref([])
 
 const query = reactive({ page: 1, page_size: 10, keyword: '' })
 
@@ -117,7 +135,7 @@ const isEdit = ref(false)
 const submitting = ref(false)
 const form = reactive({
   id: null, username: '', password: '', real_name: '', email: '', phone: '',
-  status: 1, role_ids: [],
+  status: 1, role_ids: [], dept_id: 0,
 })
 
 async function fetchList() {
@@ -154,7 +172,10 @@ function handleSizeChange(s) {
 
 function openCreate() {
   isEdit.value = false
-  Object.assign(form, { id: null, username: '', password: '', real_name: '', email: '', phone: '', status: 1, role_ids: [] })
+  Object.assign(form, {
+    id: null, username: '', password: '', real_name: '', email: '', phone: '',
+    status: 1, role_ids: [], dept_id: 0,
+  })
   dialogVisible.value = true
 }
 
@@ -164,6 +185,7 @@ function openEdit(row) {
     id: row.id, username: row.username, password: '', real_name: row.real_name,
     email: row.email, phone: row.phone, status: row.status,
     role_ids: (row.roles || []).map((r) => r.id),
+    dept_id: row.dept_id || 0,
   })
   dialogVisible.value = true
 }
@@ -178,6 +200,8 @@ async function handleSubmit() {
     const payload = {
       username: form.username, password: form.password, real_name: form.real_name,
       email: form.email, phone: form.phone, status: form.status, role_ids: form.role_ids,
+      // 选择器被清空时 dept_id 为 undefined/null → 归一为 0（后端语义：清空归属）
+      dept_id: form.dept_id || 0,
     }
     if (isEdit.value) {
       await updateUser(form.id, payload)
@@ -230,6 +254,13 @@ onMounted(async () => {
   fetchList()
   const res = await getAllRoles()
   allRoles.value = res.data || []
+  try {
+    const deptRes = await getDepartmentTree()
+    deptTree.value = deptRes.data || []
+  } catch (e) {
+    // 无 departments:view 时部门选择器为空，不影响用户列表本身
+    deptTree.value = []
+  }
 })
 </script>
 

@@ -75,6 +75,11 @@ func Init() {
 		&models.DictItem{},
 		&models.OperationLog{},
 		&models.LoginLog{},
+		// 数据权限基座：这三张表不内嵌 BaseModel 的也要显式列出，
+		// 模型完整性护栏只校验「内嵌 BaseModel 的必须注册」，漏项不会红。
+		&models.Department{},
+		&models.DataScopeRule{},
+		&models.DataScopeRuleDepartment{},
 	)
 	if err != nil {
 		log.Fatalf("数据库迁移失败: %v", err)
@@ -155,6 +160,12 @@ func initBaseData() {
 		{Name: "删除字典", Code: "dict:delete", Type: "api", Sort: 16, Status: 1},
 		// 日志权限
 		{Name: "查看日志", Code: "logs:view", Type: "api", Sort: 17, Status: 1},
+		// 部门管理权限
+		// Sort 不写死：syncPermissions 按表内最大值递增，写死会与存量排序值撞车。
+		{Name: "部门查看", Code: "departments:view", Type: "api", Status: 1},
+		{Name: "部门新增", Code: "departments:create", Type: "api", Status: 1},
+		{Name: "部门编辑", Code: "departments:edit", Type: "api", Status: 1},
+		{Name: "部门删除", Code: "departments:delete", Type: "api", Status: 1},
 	}
 	syncPermissions(permissions)
 

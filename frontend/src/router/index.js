@@ -23,6 +23,12 @@ const routes = [
         redirect: '/system/user',
         children: [
           {
+            path: 'dept',
+            name: 'SystemDept',
+            component: () => import('@/views/system/dept/index.vue'),
+            meta: { title: '部门管理', icon: 'OfficeBuilding', permission: 'departments:view' },
+          },
+          {
             path: 'user',
             name: 'SystemUser',
             component: () => import('@/views/system/user/index.vue'),

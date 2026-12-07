@@ -75,5 +75,17 @@ func DeleteRole(id uint) error {
 
 	database.DB.Where("role_id = ?", id).Delete(&models.UserRole{})
 	database.DB.Where("role_id = ?", id).Delete(&models.RolePermission{})
+
+	// 级联清理该角色的数据范围规则与其部门集合。
+	// 顺序必须是「先子表 data_scope_rule_departments、后父表 data_scope_rules」：
+	// 先删父表就丢了 rule id，子表行将永久残留；而残留规则会随角色 id 复用误生效
+	// （新角色莫名继承旧范围），属静默越权。
+	var ruleIDs []uint
+	database.DB.Model(&models.DataScopeRule{}).Where("role_id = ?", id).Pluck("id", &ruleIDs)
+	if len(ruleIDs) > 0 {
+		database.DB.Where("rule_id IN ?", ruleIDs).Delete(&models.DataScopeRuleDepartment{})
+	}
+	database.DB.Where("role_id = ?", id).Delete(&models.DataScopeRule{})
+
 	return database.DB.Delete(&role).Error
 }
