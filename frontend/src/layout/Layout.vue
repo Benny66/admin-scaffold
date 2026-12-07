@@ -209,9 +209,13 @@ onMounted(() => {
 .aside {
   background-color: #001529;
   transition: width 0.3s;
-  overflow: hidden;
+  /* 纵向「固定 Logo 区 + 可滚动菜单区」：不再用 overflow: hidden 裁掉溢出的菜单 */
+  display: flex;
+  flex-direction: column;
 }
 .logo {
+  /* 不参与伸缩，保持顶栏 60px 对齐 */
+  flex: 0 0 60px;
   height: 60px;
   display: flex;
   align-items: center;
@@ -220,6 +224,8 @@ onMounted(() => {
   font-size: 18px;
   font-weight: bold;
   white-space: nowrap;
+  /* 折叠动画期间由 Logo 自己收敛横向溢出，避免溢出到右侧内容区 */
+  overflow: hidden;
 }
 .logo-img {
   height: 36px;
@@ -229,7 +235,33 @@ onMounted(() => {
 }
 .menu {
   border-right: none;
+  /* 菜单区独占剩余高度并成为唯一纵向滚动容器。
+     min-height: 0 是 flex 子项能真正收缩、从而触发内部滚动的关键（缺省 min-height: auto 会让菜单按内容撑破 aside）。 */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* 细滚动条：宽 6px、滑块半透明浅色、轨道透明，适配 #001529 深色底 */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
+.menu::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.menu::-webkit-scrollbar-track {
+  background-color: transparent;
+}
+.menu::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+}
+.menu::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+/* 折叠态无需滚动槽补偿：折叠时菜单只剩单行图标项（子菜单为 teleport 弹层，不占菜单区高度），
+   正常视口下不溢出即无滚动条；且 aside 的 64px/200px 宽度由 :width 绑定决定、滚动条在 aside 内部，
+   故滚动条出现/消失不会引起侧边栏外框宽度抖动。 */
 .menu-empty {
   padding: 24px 0;
 }
