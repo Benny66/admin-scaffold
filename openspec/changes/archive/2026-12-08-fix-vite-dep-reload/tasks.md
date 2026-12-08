@@ -1,0 +1,8 @@
+- [x] 1.1 `frontend/vite.config.js`：移除 `Components({ resolvers: [ElementPlusResolver()] })`
+- [x] 1.2 `frontend/vite.config.js`：`AutoImport` 去掉 `resolvers`，只保留 `imports: ['vue','vue-router','pinia']`
+- [x] 1.3 清理随之不再使用的 import（`Components`、`ElementPlusResolver`）
+- [x] 2.1 清空 `node_modules/.vite` → 启动 dev → 依次首次请求 6 个视图模块，vite 日志无 `optimized dependencies changed`
+- [x] 2.2 `npm run build` 通过，产物可正常加载（对比改动前后体积差异）
+- [x] 2.3 `make lint` 四端通过
+- [x] 2.4 提交冒烟脚本 `scripts/smoke-dev-no-reload.mjs`（`make smoke-dev`）：静态契约 + 冷启动首访不得新增 Element Plus 深层依赖
+- [x] 2.5 浏览器实测：冷缓存下逐个首访 6 个菜单，`performance.timeOrigin` 不变（无整页刷新）

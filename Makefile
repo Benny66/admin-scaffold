@@ -1,7 +1,7 @@
 # Base 脚手架统一入口：AI 只需记住 make <target>，无需记忆零散脚本路径。
 # 目标：test / lint / smoke / gen / build / dev
 
-.PHONY: test lint smoke smoke-guide smoke-list smoke-shared smoke-report sync-shared gen init build dev dev-backend dev-frontend dev-mp build-mp
+.PHONY: test lint smoke smoke-guide smoke-list smoke-shared smoke-report smoke-dev sync-shared gen init build dev dev-backend dev-frontend dev-mp build-mp
 
 # 后端全部测试（含 internal/guard 架构护栏）
 test:
@@ -37,6 +37,10 @@ smoke-shared:
 # 报表展示件静态契约：MetricGrid 占位态、ChartBox 尺寸监听/销毁、echarts 单点引用与依赖登记
 smoke-report:
 	node scripts/smoke-report.mjs
+
+# 开发服务器契约：冷启动后首访各菜单不得触发依赖重优化（否则整页刷新）
+smoke-dev:
+	node scripts/smoke-dev-no-reload.mjs
 
 # 生成新模块骨架（用法：make gen name=<模块名> [group=<分组 path>]）
 #   - 不传 group：自建分组（path=<复数>，首叶子 path:''，URL 为 /<复数>）
