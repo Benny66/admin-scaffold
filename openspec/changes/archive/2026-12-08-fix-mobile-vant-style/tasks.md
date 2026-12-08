@@ -1,0 +1,6 @@
+- [x] 1.1 `mobile/src/main.js`：引入 `vant/es/toast/style` 与 `vant/es/dialog/style`，并注释说明函数式组件不走 VantResolver
+- [x] 1.2 提交护栏脚本 `scripts/smoke-mobile-feedback.mjs` + `make smoke-mobile`：用到 `showToast`/`showConfirmDialog` 就必须引入对应 style
+- [x] 2.1 dev 下用过期 token 调接口，确认 401 弹窗有遮罩/卡片/按钮样式（截图）
+- [x] 2.2 dev 下用错误参数触发接口报错，确认 toast 有深色圆角背景（截图）
+- [x] 2.3 `cd mobile && npm run build` 通过，产物 CSS 含 `van-dialog` / `van-toast`
+- [x] 2.4 `make lint` 通过
