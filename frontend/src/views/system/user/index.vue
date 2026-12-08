@@ -1,24 +1,18 @@
 <template>
   <div>
-    <!-- 搜索栏 -->
-    <el-card class="search-card" shadow="never">
-      <el-form inline>
-        <el-form-item label="关键字">
-          <el-input v-model="query.keyword" placeholder="用户名/姓名/手机号" clearable style="width: 220px" @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    <!-- 搜索栏：排版由 SearchCard 负责，条件与取数由 usePagedList 负责 -->
+    <SearchCard :loading="loading" data-tour="user-search" @search="handleSearch" @reset="handleReset">
+      <el-form-item label="关键字">
+        <el-input v-model="query.keyword" placeholder="用户名/姓名/手机号" clearable style="width: 220px" @keyup.enter="handleSearch" />
+      </el-form-item>
+    </SearchCard>
 
     <el-card shadow="never">
-      <div class="toolbar">
+      <div class="toolbar" data-tour="user-create">
         <el-button v-permission="'users:create'" type="primary" @click="openCreate">新增用户</el-button>
       </div>
 
-      <el-table :data="list" v-loading="loading" border stripe>
+      <el-table :data="list" v-loading="loading" border stripe data-tour="user-table">
         <el-table-column prop="id" label="ID" width="60" />
         <el-table-column prop="username" label="用户名" width="120" />
         <el-table-column prop="real_name" label="姓名" width="100" />
@@ -37,7 +31,7 @@
         <el-table-column label="状态" width="80">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ EnumUserStatus.labelOf(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -55,8 +49,8 @@
 
       <el-pagination
         class="pagination"
-        :current-page="query.page"
-        :page-size="query.page_size"
+        :current-page="page"
+        :page-size="pageSize"
         :total="total"
         layout="total, prev, pager, next, sizes"
         :page-sizes="[10, 20, 50]"
@@ -121,14 +115,23 @@ import {
   getUserList, createUser, updateUser, deleteUser, resetPassword, toggleUserStatus,
   getAllRoles, getDepartmentTree,
 } from '@/api'
+import { usePagedList } from '@/composables/usePagedList'
+import SearchCard from '@/components/SearchCard.vue'
+import { EnumUserStatus } from '@/shared/enums'
 
-const list = ref([])
-const total = ref(0)
-const loading = ref(false)
 const allRoles = ref([])
 const deptTree = ref([])
 
-const query = reactive({ page: 1, page_size: 10, keyword: '' })
+// 列表取数/分页/loading 全部交给组合式：页面只声明 fetcher 与条件原型
+const { list, total, loading, query, page, pageSize, fetch, search, reset, handlePageChange, handleSizeChange } =
+  usePagedList({
+    fetcher: (params) => getUserList(params),
+    query: { keyword: '' },
+    pageSize: 10,
+  })
+
+const handleSearch = search
+const handleReset = reset
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -137,38 +140,6 @@ const form = reactive({
   id: null, username: '', password: '', real_name: '', email: '', phone: '',
   status: 1, role_ids: [], dept_id: 0,
 })
-
-async function fetchList() {
-  loading.value = true
-  try {
-    const res = await getUserList(query)
-    list.value = res.data.list
-    total.value = res.data.total
-  } finally {
-    loading.value = false
-  }
-}
-
-function handleSearch() {
-  query.page = 1
-  fetchList()
-}
-
-function handleReset() {
-  query.keyword = ''
-  handleSearch()
-}
-
-function handlePageChange(p) {
-  query.page = p
-  fetchList()
-}
-
-function handleSizeChange(s) {
-  query.page_size = s
-  query.page = 1
-  fetchList()
-}
 
 function openCreate() {
   isEdit.value = false
@@ -211,7 +182,7 @@ async function handleSubmit() {
       ElMessage.success('创建成功')
     }
     dialogVisible.value = false
-    fetchList()
+    fetch()
   } finally {
     submitting.value = false
   }
@@ -235,7 +206,7 @@ function handleToggleStatus(row) {
     .then(async () => {
       await toggleUserStatus(row.id, { status: row.status === 1 ? 0 : 1 })
       ElMessage.success(`${action}成功`)
-      fetchList()
+      fetch()
     })
     .catch(() => {})
 }
@@ -245,13 +216,12 @@ function handleDelete(row) {
     .then(async () => {
       await deleteUser(row.id)
       ElMessage.success('删除成功')
-      fetchList()
+      fetch()
     })
     .catch(() => {})
 }
 
 onMounted(async () => {
-  fetchList()
   const res = await getAllRoles()
   allRoles.value = res.data || []
   try {
@@ -265,9 +235,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.search-card {
-  margin-bottom: 16px;
-}
 .toolbar {
   margin-bottom: 16px;
 }

@@ -45,6 +45,8 @@ frontend:
     reason: HTTP 请求
   - package: dayjs
     reason: 日期处理
+  - package: echarts
+    reason: 报表展示件 ChartBox 的图表引擎（通用可复用依赖，仅此一处引用）
 
 mobile:
   - package: vue

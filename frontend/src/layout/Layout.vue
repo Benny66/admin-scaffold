@@ -61,6 +61,7 @@
           <span class="page-title">{{ $route.meta.title || '' }}</span>
         </div>
         <div class="header-right">
+          <PageGuideButton />
           <el-dropdown @command="handleCommand">
             <span class="user-info">
               <el-avatar :size="28" style="margin-right: 8px">
@@ -114,6 +115,7 @@ import { ElMessage } from 'element-plus'
 import { useAppStore } from '@/stores/app'
 import { changePassword } from '@/api'
 import AppFooter from '@/components/AppFooter.vue'
+import PageGuideButton from '@/guide/PageGuideButton.vue'
 
 const router = useRouter()
 const appStore = useAppStore()

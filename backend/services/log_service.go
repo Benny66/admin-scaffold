@@ -8,43 +8,16 @@ import (
 
 // GetOperationLogList 分页查询操作日志
 func GetOperationLogList(page, pageSize int, keyword string) ([]models.OperationLog, int64, error) {
-	var logs []models.OperationLog
-	var total int64
-
 	query := database.DB.Model(&models.OperationLog{})
-	if keyword != "" {
-		query = query.Where("username LIKE ? OR path LIKE ? OR module LIKE ?",
-			"%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
-	}
-
-	if err := query.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	if err := query.Order("id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&logs).Error; err != nil {
-		return nil, 0, err
-	}
-	return logs, total, nil
+	query = FilterLike(query, []string{"username", "path", "module"}, keyword)
+	return Paginate[models.OperationLog](query.Order("id DESC"), page, pageSize)
 }
 
 // GetLoginLogList 分页查询登录日志
 func GetLoginLogList(page, pageSize int, keyword string) ([]models.LoginLog, int64, error) {
-	var logs []models.LoginLog
-	var total int64
-
 	query := database.DB.Model(&models.LoginLog{})
-	if keyword != "" {
-		query = query.Where("username LIKE ?", "%"+keyword+"%")
-	}
-
-	if err := query.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	if err := query.Order("id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&logs).Error; err != nil {
-		return nil, 0, err
-	}
-	return logs, total, nil
+	query = FilterLike(query, []string{"username"}, keyword)
+	return Paginate[models.LoginLog](query.Order("id DESC"), page, pageSize)
 }
 
 // ClearOperationLog 清空操作日志

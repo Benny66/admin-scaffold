@@ -92,13 +92,15 @@
     <!-- 分配权限弹窗 -->
     <el-dialog v-model="assignVisible" title="分配权限" width="480px">
       <el-tree
+        v-if="permissionTree.length > 0"
         ref="treeRef"
         :data="permissionTree"
         show-checkbox
         node-key="id"
-        :props="{ label: 'name', children: 'children' }"
+        :props="{ label: 'label', children: 'children' }"
         default-expand-all
       />
+      <el-empty v-else description="暂无权限数据" :image-size="60" />
       <template #footer>
         <el-button @click="assignVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="handleAssign">确定</el-button>
@@ -115,6 +117,7 @@ import {
   getAllPermissions, getRolePermissions, assignPermissionsToRole,
   getDepartmentTree, getRoleDataScope, setRoleDataScope,
 } from '@/api'
+import { buildPermissionTree } from '@/utils/permissionTree'
 
 const list = ref([])
 const total = ref(0)
@@ -251,36 +254,41 @@ function handleDelete(row) {
     .catch(() => {})
 }
 
-async function openAssign(row) {
-  assignRoleId.value = row.id
-  // 构建权限树
-  const permsRes = await getAllPermissions()
-  const perms = permsRes.data || []
-  const tree = []
-  const map = {}
-  perms.forEach((p) => {
-    map[p.id] = { ...p, children: [] }
-  })
-  perms.forEach((p) => {
-    if (p.parent_id && map[p.parent_id]) {
-      map[p.parent_id].children.push(map[p.id])
+// 收集树里真实权限项的 id（分组节点的 id 是字符串前缀 group: + 分组名，不是权限实体，必须排除）
+function collectPermissionIds(nodes) {
+  const ids = []
+  nodes.forEach((node) => {
+    if (node.isGroup) {
+      ids.push(...collectPermissionIds(node.children || []))
     } else {
-      tree.push(map[p.id])
+      ids.push(node.id)
     }
   })
-  permissionTree.value = tree
+  return ids
+}
 
-  // 回显已分配权限
+async function openAssign(row) {
+  assignRoleId.value = row.id
+  // 按权限码资源前缀分组构树（与权限管理列表页共用同一套逻辑）
+  const permsRes = await getAllPermissions()
+  const perms = permsRes.data || []
+  permissionTree.value = buildPermissionTree(perms)
+
+  // 回显已分配权限：只喂真实权限 id，历史脏值/分组合成 id 用当前树做存在性过滤挡掉
   const assignedRes = await getRolePermissions(row.id)
   const assigned = assignedRes.data || []
+  const validIds = new Set(collectPermissionIds(permissionTree.value))
+  const checkedIds = assigned.filter((id) => validIds.has(id))
   assignVisible.value = true
   setTimeout(() => {
-    treeRef.value?.setCheckedKeys(assigned)
+    treeRef.value?.setCheckedKeys(checkedIds)
   }, 100)
 }
 
 async function handleAssign() {
-  const checkedKeys = treeRef.value?.getCheckedKeys() || []
+  // 勾选一级分组会连带勾中该组全部权限项，但 getCheckedKeys 同时返回分组节点本身
+  // （分组节点的 id 是字符串，不是权限实体）——这一行过滤是本次唯一会写出脏数据的地方，不要省
+  const checkedKeys = (treeRef.value?.getCheckedKeys() || []).filter((k) => typeof k === 'number')
   submitting.value = true
   try {
     await assignPermissionsToRole(assignRoleId.value, { permission_ids: checkedKeys })

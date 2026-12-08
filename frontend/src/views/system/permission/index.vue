@@ -17,39 +17,60 @@
         <el-button v-permission="'permissions:create'" type="primary" @click="openCreate">新增权限</el-button>
       </div>
 
-      <el-table :data="list" v-loading="loading" border stripe>
-        <el-table-column prop="id" label="ID" width="60" />
-        <el-table-column prop="name" label="权限名" width="150" />
-        <el-table-column prop="code" label="权限编码" />
-        <el-table-column prop="type" label="类型" width="100">
+      <el-table
+        :data="treeList"
+        v-loading="loading"
+        row-key="id"
+        :tree-props="{ children: 'children' }"
+        default-expand-all
+        border
+        stripe
+      >
+        <el-table-column label="ID" width="70">
+          <template #default="{ row }">{{ row.isGroup ? '' : row.id }}</template>
+        </el-table-column>
+        <el-table-column label="权限名" width="150">
+          <template #default="{ row }">{{ row.isGroup ? row.label : row.name }}</template>
+        </el-table-column>
+        <el-table-column label="权限编码">
+          <template #default="{ row }">{{ row.isGroup ? '—' : row.code }}</template>
+        </el-table-column>
+        <el-table-column label="类型" width="100">
           <template #default="{ row }">
-            <el-tag size="small">{{ typeLabel(row.type) }}</el-tag>
+            <el-tag v-if="!row.isGroup" size="small">{{ typeLabel(row.type) }}</el-tag>
+            <span v-else>—</span>
           </template>
         </el-table-column>
-        <el-table-column prop="sort" label="排序" width="70" />
+        <el-table-column label="排序" width="70">
+          <template #default="{ row }">{{ row.isGroup ? '—' : row.sort }}</template>
+        </el-table-column>
         <el-table-column label="状态" width="80">
           <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+            <el-tag v-if="!row.isGroup" :type="row.status === 1 ? 'success' : 'danger'" size="small">
               {{ row.status === 1 ? '启用' : '禁用' }}
             </el-tag>
+            <span v-else>—</span>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button v-permission="'permissions:edit'" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button v-permission="'permissions:delete'" size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+            <!-- 分组节点是展示层合成节点，不是权限实体：操作一律禁用并说明原因 -->
+            <el-tooltip v-if="row.isGroup" content="分组不可编辑" placement="top">
+              <span class="group-actions">
+                <el-button size="small" disabled>编辑</el-button>
+                <el-button size="small" type="danger" disabled>删除</el-button>
+              </span>
+            </el-tooltip>
+            <template v-else>
+              <el-button v-permission="'permissions:edit'" size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button v-permission="'permissions:delete'" size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+            </template>
           </template>
         </el-table-column>
+        <template #empty>
+          <el-empty description="暂无权限数据" :image-size="80" />
+        </template>
       </el-table>
-
-      <el-pagination
-        class="pagination"
-        :current-page="query.page"
-        :page-size="query.page_size"
-        :total="total"
-        layout="total, prev, pager, next"
-        @current-change="handlePageChange"
-      />
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
@@ -81,14 +102,29 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getPermissionList, createPermission, updatePermission, deletePermission } from '@/api'
+import { getAllPermissions, createPermission, updatePermission, deletePermission } from '@/api'
+import { buildPermissionTree } from '@/utils/permissionTree'
 
 const list = ref([])
-const total = ref(0)
 const loading = ref(false)
-const query = reactive({ page: 1, page_size: 10, keyword: '' })
+const query = reactive({ keyword: '' })
+
+// 树形表格的唯一数据源：按权限码资源前缀分组（与角色页分配弹窗同一套构造逻辑）。
+// 列表页取全量数据（不分页）：分页与树形是结构性冲突——父节点在前一页、子节点在后一页时，
+// 用户看到的就不是树了。关键字检索随之下沉到前端过滤。
+const treeList = computed(() => {
+  const keyword = query.keyword.trim().toLowerCase()
+  const source = keyword
+    ? list.value.filter((perm) => {
+      const name = (perm.name || '').toLowerCase()
+      const code = (perm.code || '').toLowerCase()
+      return name.includes(keyword) || code.includes(keyword)
+    })
+    : list.value
+  return buildPermissionTree(source)
+})
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -102,25 +138,24 @@ function typeLabel(type) {
 async function fetchList() {
   loading.value = true
   try {
-    const res = await getPermissionList(query)
-    list.value = res.data.list
-    total.value = res.data.total
+    // 全量拉取（权限是配置类数据，规模远不到需要分页；树形展示要求数据完整）
+    const res = await getAllPermissions()
+    list.value = res.data || []
+  } catch (e) {
+    // 请求失败按空态展示（拦截器已提示错误），不残留上一次的树
+    list.value = []
   } finally {
     loading.value = false
   }
 }
 
+// 关键字过滤完全在前端（见 treeList），查询/重置都不打网络：
+// 这里的请求拿到的是同一份全量数据，会让后来的人误以为过滤在服务端。
 function handleSearch() {
-  query.page = 1
-  fetchList()
+  query.keyword = query.keyword.trim()
 }
 function handleReset() {
   query.keyword = ''
-  handleSearch()
-}
-function handlePageChange(p) {
-  query.page = p
-  fetchList()
 }
 
 function openCreate() {
@@ -177,8 +212,9 @@ onMounted(() => {
 .toolbar {
   margin-bottom: 16px;
 }
-.pagination {
-  margin-top: 16px;
-  justify-content: flex-end;
+/* 分组行：禁用按钮需要一层真实元素承接 Tooltip（disabled 的按钮不派发鼠标事件） */
+.group-actions {
+  display: inline-flex;
+  align-items: center;
 }
 </style>

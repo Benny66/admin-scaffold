@@ -1,7 +1,7 @@
 # Base 脚手架统一入口：AI 只需记住 make <target>，无需记忆零散脚本路径。
 # 目标：test / lint / smoke / gen / build / dev
 
-.PHONY: test lint smoke gen init build dev dev-backend dev-frontend dev-mp build-mp
+.PHONY: test lint smoke smoke-guide smoke-list smoke-shared smoke-report sync-shared gen init build dev dev-backend dev-frontend dev-mp build-mp
 
 # 后端全部测试（含 internal/guard 架构护栏）
 test:
@@ -17,6 +17,26 @@ lint:
 # 冒烟：构建 → 启动 → 登录 → 命中受保护路由 → 断言 → 清理
 smoke:
 	backend/scripts/smoke.sh
+
+# 引导内容表校验：frontend/src/guide/flows.js 的 route/target/permission 必须真实存在
+smoke-guide:
+	node scripts/smoke-guide.mjs
+
+# 列表引擎校验：usePagedList 行为 + 已接入页面的脚本行数对比
+smoke-list:
+	node scripts/smoke-paged-list.mjs
+
+# 三端共享工具层：源文件 → 各端 src/shared（生成文件禁止手改，guard 用 sha256 校验）
+sync-shared:
+	node scripts/sync-shared.mjs
+
+# 共享工具层行为校验：金额/日期区间/手机号/枚举/请求工厂/导出
+smoke-shared:
+	node scripts/smoke-shared.mjs
+
+# 报表展示件静态契约：MetricGrid 占位态、ChartBox 尺寸监听/销毁、echarts 单点引用与依赖登记
+smoke-report:
+	node scripts/smoke-report.mjs
 
 # 生成新模块骨架（用法：make gen name=<模块名> [group=<分组 path>]）
 #   - 不传 group：自建分组（path=<复数>，首叶子 path:''，URL 为 /<复数>）

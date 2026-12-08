@@ -14,34 +14,14 @@ import (
 // ApplyDataScope 会翻译成 `1 = 0`（空集，fail-closed）——漏挂中间件或忘传参的表现
 // 必须是「列表立刻空掉」，不能是静默全量。
 func GetUserList(page, pageSize int, keyword string, scope *models.DataScope) ([]models.User, int64, error) {
-	var users []models.User
-	var total int64
-
 	query := database.DB.Model(&models.User{}).Preload("Roles").Preload("Dept")
-	// 立刻套范围，后续 keyword 等条件照常叠加到同一个 query 上。
+	// 立刻套范围，后续条件照常叠加到同一个 query 上；Count 与 Find 都复用它，
+	// 另起 Model(...) 会让 total 绕过范围，泄漏「全表有多少行」。
 	query = ApplyDataScope(query, scope, ScopeColumns{Owner: "users.id", Dept: "users.dept_id"})
-	if keyword != "" {
-		query = query.Where("username LIKE ? OR real_name LIKE ? OR phone LIKE ?",
-			"%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
-	}
-
-	// Count 与 Find MUST 复用同一个已套范围的 query。
-	// 在这里另起一个 database.DB.Model(...) 会让 total 绕过范围，泄漏「全表有多少行」
-	// 这一元信息，出现「列表 3 条、total 10 条」的越权假象。
-	if err := query.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	if err := query.Order("id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&users).Error; err != nil {
-		return nil, 0, err
-	}
-	return users, total, nil
+	query = FilterLike(query, []string{"username", "real_name", "phone"}, keyword)
+	return Paginate[models.User](query.Order("id DESC"), page, pageSize)
 }
 
-// GetUser 获取单个用户（受数据范围约束）。
-//
-// 范围外与不存在统一返回「用户不存在」：若两者用不同状态码或文案，可以用响应差异
-// 枚举出「这条记录存在但你看不到」，等于把单条接口变成存在性探测器（design D7）。
 func GetUser(id uint, scope *models.DataScope) (*models.User, error) {
 	var user models.User
 

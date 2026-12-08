@@ -1,16 +1,10 @@
 <template>
   <div>
-    <el-card class="search-card" shadow="never">
-      <el-form inline>
-        <el-form-item label="关键字">
-          <el-input v-model="query.keyword" placeholder="用户名/路径" clearable style="width: 220px" @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    <SearchCard :loading="loading" @search="handleSearch" @reset="handleReset">
+      <el-form-item label="关键字">
+        <el-input v-model="query.keyword" placeholder="用户名/路径" clearable style="width: 220px" @keyup.enter="handleSearch" />
+      </el-form-item>
+    </SearchCard>
 
     <el-card shadow="never">
       <el-tabs v-model="activeTab" @tab-change="handleTabChange">
@@ -36,7 +30,7 @@
         <el-table-column label="状态" width="80">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ row.status === 1 ? '成功' : '失败' }}
+              {{ EnumLogStatus.labelOf(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -52,7 +46,7 @@
         <el-table-column label="状态" width="80">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ row.status === 1 ? '成功' : '失败' }}
+              {{ EnumLogStatus.labelOf(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -62,8 +56,8 @@
 
       <el-pagination
         class="pagination"
-        :current-page="query.page"
-        :page-size="query.page_size"
+        :current-page="page"
+        :page-size="pageSize"
         :total="total"
         layout="total, prev, pager, next"
         @current-change="handlePageChange"
@@ -73,45 +67,30 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getOperationLogList, getLoginLogList, clearOperationLog } from '@/api'
 import { useAppStore } from '@/stores/app'
+import { usePagedList } from '@/composables/usePagedList'
+import SearchCard from '@/components/SearchCard.vue'
+import { EnumLogStatus } from '@/shared/enums'
 
 const appStore = useAppStore()
 const activeTab = ref('operation')
-const list = ref([])
-const total = ref(0)
-const loading = ref(false)
-const query = reactive({ page: 1, page_size: 10, keyword: '' })
 
-async function fetchList() {
-  loading.value = true
-  try {
-    const fetchFn = activeTab.value === 'operation' ? getOperationLogList : getLoginLogList
-    const res = await fetchFn(query)
-    list.value = res.data.list
-    total.value = res.data.total
-  } finally {
-    loading.value = false
-  }
-}
+// 两个 tab 共用一套分页状态，fetcher 按当前 tab 取不同接口
+const { list, total, loading, query, page, pageSize, fetch, search, reset, handlePageChange } = usePagedList({
+  fetcher: (params) =>
+    activeTab.value === 'operation' ? getOperationLogList(params) : getLoginLogList(params),
+  query: { keyword: '' },
+  pageSize: 10,
+})
 
-function handleSearch() {
-  query.page = 1
-  fetchList()
-}
-function handleReset() {
-  query.keyword = ''
-  handleSearch()
-}
-function handlePageChange(p) {
-  query.page = p
-  fetchList()
-}
+const handleSearch = search
+const handleReset = reset
+
 function handleTabChange() {
-  query.page = 1
-  fetchList()
+  search()
 }
 
 function handleClear() {
@@ -119,20 +98,14 @@ function handleClear() {
     .then(async () => {
       await clearOperationLog()
       ElMessage.success('清空成功')
-      fetchList()
+      fetch()
     })
     .catch(() => {})
 }
 
-onMounted(() => {
-  fetchList()
-})
 </script>
 
 <style scoped>
-.search-card {
-  margin-bottom: 16px;
-}
 .toolbar {
   margin-bottom: 16px;
 }

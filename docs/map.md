@@ -39,6 +39,8 @@ AI 定位代码时**先读本文件**，不要用 `find` 盲扫。这是「上�
 | 复数化规则 | `backend/scripts/pluralize.sh` | 路由路径与权限码前缀的单一真相 |
 | 鉴权中间件 | `backend/middleware/{jwt,permission,logger}.go` | JWT / RBAC / 操作日志 |
 | 统一响应 | `backend/utils/response.go` | `Success`/`Fail`/`SuccessPage` 等 |
+| 单据号/流水号 | `backend/services/serial.go` + `backend/utils/serial.go` | 业务在 init 里 `RegisterSerial` 登记一行，事务内用 `Next` / `NextOrRetry` 取号；`DayRange` 是半开日界 |
+| 分页/过滤查询 | `backend/services/query.go` | `Paginate[T]` + `FilterEq/Like/Range/In`；条件必须叠加在同一个 query 上（Count/Find 复用，total 不越权），区间是半开 `[start,end)` |
 | 架构护栏 | `backend/internal/guard/guard_test.go` | 分层铁律等约束的静态检查 |
 
 ## 前端（frontend/src/）
@@ -47,9 +49,14 @@ AI 定位代码时**先读本文件**，不要用 `find` 盲扫。这是「上�
 |---|---|---|
 | 新增页面 | `views/<domain>/index.vue` | `make gen` 会自动生成 |
 | 加接口定义 | `api/index.js` | 按模块分组追加 |
-| 加路由/菜单 | `router/index.js` | 菜单由 `Layout.vue` 从路由声明派生（两级分组），改这一处即可；**禁止**改 `Layout.vue`（有护栏）；**禁止**裸挂顶层（menu-grouping ESLint 规则强制） |
+| 加路由/菜单 | `router/index.js` | 菜单由 `Layout.vue` 从路由声明派生（两级分组），改这一处即可；`Layout.vue` 里**禁止**写死 `/system/...` 菜单路径（有护栏），顶栏/侧栏的通用 UI 扩展可以改；**禁止**裸挂顶层（menu-grouping ESLint 规则强制） |
+| 新手引导文案/步骤 | `guide/flows.js` | 页面加 `data-tour="<key>"`，这里加一条流程；`make smoke-guide` 校验 route/target/权限码 |
+| 列表页取数/分页 | `composables/usePagedList.js` + `components/SearchCard.vue` | 页面只声明 `fetcher` 与 `query` 原型，查询/重置/翻页/loading 由组合式负责 |
+| 报表指标卡 | `components/MetricGrid.vue` | 传 `items/cols/loading`，全空值自动「暂不可用」占位 |
+| 报表图表 | `components/ChartBox.vue` | 传 `option/height/loading/empty`，尺寸监听与销毁在组件内；**echarts 只允许在这里 import** |
 | 状态管理 | `stores/app.js` | 统一 `stores/` |
-| 请求封装 | `utils/request.js` | 拦截器统一处理 401/403 |
+| 请求封装 | `utils/request.js` | 只做适配：注入 axios/uni.request 与提示回调，token、业务码、401 去重、403、skipGlobalError、blob 都在 `shared/request.js` |
+| 三端共享工具（金额/日期/手机号/枚举/请求工厂） | `packages/shared/src/*.js` | **唯一源**；各端 `src/shared/` 是生成副本，禁止手改，改源后 `make sync-shared`，有 sha256 护栏 |
 
 ## 契约与规范
 
@@ -66,7 +73,12 @@ AI 定位代码时**先读本文件**，不要用 `find` 盲扫。这是「上�
 ```bash
 make test    # 后端全部测试（含 guard 护栏）
 make lint    # go vet + 四端 ESLint（含 menu-grouping 菜单结构规则）
-make smoke   # 冒烟：启动→登录→命中受保护路由→断言
+make smoke        # 冒烟：启动→登录→命中受保护路由→断言
+make smoke-guide  # 引导内容表：route 映射页面文件、target 存在、权限码已登记
+make smoke-list   # 列表引擎：usePagedList 行为 + 已接入页面脚本行数对比
+make sync-shared  # 共享工具层：packages/shared/src → 三端 src/shared（生成文件禁止手改）
+make smoke-shared # 共享工具层：金额/日期区间/手机号/枚举/请求工厂/导出行为用例
+make smoke-report # 报表展示件：指标卡占位态、图表容器尺寸监听/销毁、echarts 单点引用与依赖登记
 make gen name=<模块名>                       # 生成新模块骨架（自建分组）
 make gen name=<模块名> group=<分组 path>     # 生成新模块骨架（注入已有分组）
 ```
