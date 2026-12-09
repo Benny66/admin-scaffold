@@ -63,3 +63,11 @@ MUST NOT 提交：`*.db`、`*.exe`、`dist/`、`node_modules/`、`*.orig`、`*.r
 
 - guard 测试把分层铁律/响应协议/模型完整性编译成了会红的静态检查，违反即构建失败。
 
+## 6. 关联字段禁止手填 ID（lookup）
+
+- 增删查改（CRUD）表单里的**关联字段** MUST NOT 让人手填 ID：`*_id` / `*_ids` / `*Id` / `*Ids` 一律用选择控件（下拉、树选择、穿梭框），用户只看名称，ID 由控件回填；placeholder / label 也不得写「请输入部门ID」这类文案。
+
+- PC 端唯一范例是 `frontend/src/components/LookupSelect.vue`（`:options` 取本地数据、`:load` 异步取数、`tree` 出树选择），禁止每个页面各写一份 options 归一与回显逻辑；移动端/小程序端用各自 picker，数据源同样来自列表接口或字典。
+
+- 该约束由 ESLint 自定义规则 `eslint-rules/no-id-input.js` 强制（`make lint` 报红，三端 `.vue` 全生效）。表格列展示 `prop="dept_id"`、`el-select`/`el-tree-select` 绑定同名变量均允许——规则只拦输入框。
+

@@ -78,23 +78,18 @@
           <el-input v-model="form.phone" />
         </el-form-item>
         <el-form-item label="所属部门">
-          <!-- 清空即 dept_id = 0（不归属任何部门）；数据源复用 getDepartmentTree() -->
-          <el-tree-select
+          <!-- 清空即 dept_id = 0（不归属任何部门）。关联字段禁止手填 ID，
+               统一走 LookupSelect（见 AGENTS.md 第 6 节） -->
+          <LookupSelect
             v-model="form.dept_id"
-            :data="deptTree"
-            :props="{ label: 'name', children: 'children' }"
-            node-key="id"
-            check-strictly
-            clearable
-            default-expand-all
+            tree
+            :load="loadDepartments"
             placeholder="不选择则不归属任何部门"
-            style="width: 100%"
           />
         </el-form-item>
         <el-form-item label="角色">
-          <el-select v-model="form.role_ids" multiple placeholder="请选择角色" style="width: 100%">
-            <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
-          </el-select>
+          <!-- 同一套关联选择：本地数据源直接给 options，不用页面自己拼 el-option -->
+          <LookupSelect v-model="form.role_ids" multiple :options="allRoles" placeholder="请选择角色" />
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="禁用" />
@@ -117,10 +112,21 @@ import {
 } from '@/api'
 import { usePagedList } from '@/composables/usePagedList'
 import SearchCard from '@/components/SearchCard.vue'
+import LookupSelect from '@/components/LookupSelect.vue'
 import { EnumUserStatus } from '@/shared/enums'
 
 const allRoles = ref([])
-const deptTree = ref([])
+
+// 部门数据源交给 LookupSelect 懒加载；无 departments:view 时静默为空，
+// 不影响用户列表本身（403 由全局 toast 负责，这里主动吞掉避免打扰）
+async function loadDepartments() {
+  try {
+    const res = await getDepartmentTree()
+    return res.data || []
+  } catch (e) {
+    return []
+  }
+}
 
 // 列表取数/分页/loading 全部交给组合式：页面只声明 fetcher 与条件原型
 const { list, total, loading, query, page, pageSize, fetch, search, reset, handlePageChange, handleSizeChange } =
@@ -224,13 +230,6 @@ function handleDelete(row) {
 onMounted(async () => {
   const res = await getAllRoles()
   allRoles.value = res.data || []
-  try {
-    const deptRes = await getDepartmentTree()
-    deptTree.value = deptRes.data || []
-  } catch (e) {
-    // 无 departments:view 时部门选择器为空，不影响用户列表本身
-    deptTree.value = []
-  }
 })
 </script>
 

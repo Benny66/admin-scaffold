@@ -47,3 +47,21 @@ AI 在 `frontend/`（Web 端）下编写 Vue3 代码时 MUST 遵守本文件。�
 
 - 系统名称 MUST 来自 `appStore.systemName`（由 `/system/info` 拉取），禁止硬编码「企业管理系统」字符串。
 - `index.html` 的 `<title>` 是中性占位（`Base Admin`），运行时由 `fetchSystemInfo` + `document.title` 覆盖为真实品牌名。
+
+## 7. 关联字段必须用选择控件（lookup）
+
+- 表单里的外键字段（`dept_id`、`role_ids`、`xxx_id` …）MUST NOT 用 `el-input` 让用户手填 ID；placeholder / label 也不得写「请输入…ID」。规则由根 `AGENTS.md` 第 6 节约束。
+- 唯一范例：`components/LookupSelect.vue`。
+
+  ```vue
+  <!-- 异步 + 树（部门） -->
+  <LookupSelect v-model="form.dept_id" tree :load="loadDepartments" placeholder="不选择则不归属任何部门" />
+
+  <!-- 本地数组 / 异步列表（角色、字典项） -->
+  <LookupSelect v-model="form.role_ids" multiple :options="allRoles" placeholder="请选择角色" />
+  ```
+
+- 数据源约定：`load` 返回行数组或 `{ data: 行数组 }`；字段口径通过 `idKey` / `labelKey` / `childrenKey` 适配，默认 `id` / `name` / `children`。
+- 回显兜底：编辑老数据时若关联项已不存在（或不在当前数据源里），组件会补一个 `未知（#id）` 占位项，避免选择器空白但值仍在。
+- 组件内部会吞掉取数异常（选择器留空），错误提示统一交给 `utils/request` 的全局 toast；无权限时不要因此阻断整页。
+- ⚙️ 该约束由 ESLint 自定义规则 `eslint-rules/no-id-input.js` 强制（`local/no-id-input`，三端 `.vue` 全生效）。

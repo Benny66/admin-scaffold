@@ -3,10 +3,12 @@
 //   1. 禁止直接 import axios（必须走 @/utils/request 封装）
 //   2. 禁止 @/store/ 单数（状态管理目录统一 @/stores/）
 //   3. 菜单必须归组（menu-grouping：frontend/src/router/index.js 的两级结构）
+//   4. 关联字段禁止手填 ID（AGENTS.md 第 6 节：CRUD 表单里 *_id / *_ids 必须用选择控件）
 // 与后端 internal/guard/ 的 guard 测试对称：违反即 CI 变红，而非靠 code review。
 import js from '@eslint/js'
 import vue from 'eslint-plugin-vue'
 import menuGroupRule from './eslint-rules/menu-group.js'
+import noIdInputRule from './eslint-rules/no-id-input.js'
 
 export default [
   // 忽略构建产物与依赖目录
@@ -151,6 +153,23 @@ export default [
     },
     rules: {
       'local/menu-group': 'error',
+    },
+  },
+
+  // 关联字段护栏（AGENTS.md 第 6 节）：三端所有 .vue 里的输入框不得绑定外键
+  // （*_id / *_ids / *Id / *Ids），placeholder / label 也不得要求用户填 ID。
+  // 这类字段必须用 components/LookupSelect.vue（PC）或对应端 picker。
+  {
+    files: ['**/*.vue'],
+    plugins: {
+      local: {
+        rules: {
+          'no-id-input': noIdInputRule,
+        },
+      },
+    },
+    rules: {
+      'local/no-id-input': 'error',
     },
   },
 ]

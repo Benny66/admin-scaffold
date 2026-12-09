@@ -1,0 +1,8 @@
+- [x] 1.1 `eslint-rules/no-id-input.js`：模板层规则（v-model 外键 + 文案含 ID），只拦 `el-input` / `van-field`
+- [x] 1.2 `eslint.config.js`：注册 `local/no-id-input`，作用域三端 `**/*.vue`，并在文件头护栏清单里加一条
+- [x] 1.3 `frontend/src/components/LookupSelect.vue`：树/平铺、options/load、idKey 映射、空值口径、回显兜底、异常吞掉
+- [x] 2.1 `frontend/src/views/system/user/index.vue`：所属部门改 `LookupSelect tree :load`，角色改 `LookupSelect multiple :options`
+- [x] 2.2 `AGENTS.md` 第 6 节 + `frontend/CLAUDE.md` 第 7 节 + `docs/map.md` 登记组件与规则
+- [x] 3.1 负例实测：临时写 `el-input v-model="form.dept_id"` / `placeholder="请输入角色ID"`，`eslint` 报 3 处；删文件后恢复全绿
+- [x] 3.2 `make lint`（四端）0；`make test`（含 guard）0；`cd frontend && npm run build` 0
+- [x] 3.3 浏览器实测（8082 后端 + 5181 dev）：新建部门「研发部」→ 用户表单部门树可选并显示名称、角色多选可用、编辑回显「研发部」、提交后列表显示「研发部」

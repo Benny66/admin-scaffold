@@ -52,6 +52,7 @@ AI 定位代码时**先读本文件**，不要用 `find` 盲扫。这是「上�
 | 加路由/菜单 | `router/index.js` | 菜单由 `Layout.vue` 从路由声明派生（两级分组），改这一处即可；`Layout.vue` 里**禁止**写死 `/system/...` 菜单路径（有护栏），顶栏/侧栏的通用 UI 扩展可以改；**禁止**裸挂顶层（menu-grouping ESLint 规则强制） |
 | 新手引导文案/步骤 | `guide/flows.js` | 页面加 `data-tour="<key>"`，这里加一条流程；`make smoke-guide` 校验 route/target/权限码 |
 | 列表页取数/分页 | `composables/usePagedList.js` + `components/SearchCard.vue` | 页面只声明 `fetcher` 与 `query` 原型，查询/重置/翻页/loading 由组合式负责 |
+| 关联字段选择（部门/角色/字典…） | `components/LookupSelect.vue` | 外键禁止手填 ID：`:options` 取本地数组、`:load` 异步取数、`tree` 出树选择；有 ESLint 护栏（AGENTS.md 第 6 节） |
 | 报表指标卡 | `components/MetricGrid.vue` | 传 `items/cols/loading`，全空值自动「暂不可用」占位 |
 | 报表图表 | `components/ChartBox.vue` | 传 `option/height/loading/empty`，尺寸监听与销毁在组件内；**echarts 只允许在这里 import** |
 | 状态管理 | `stores/app.js` | 统一 `stores/` |
