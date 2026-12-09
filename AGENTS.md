@@ -2,7 +2,7 @@
 
 本文件是 AI 在本仓库中生成、修改代码时必须遵守的**通用硬性约束**。违反以下规则的代码视为不合格。
 
-> **域专属规则就近放置**：后端规则见 [`backend/CLAUDE.md`](backend/CLAUDE.md)，前端规则见 [`frontend/CLAUDE.md`](frontend/CLAUDE.md)。AI 在哪个目录干活，就优先读哪份域宪法，本文件只放跨端通用铁律。
+> **域专属规则就近放置**：后端规则见 [`backend/CLAUDE.md`](backend/CLAUDE.md)，前端规则见 [`frontend/CLAUDE.md`](frontend/CLAUDE.md)，移动端规则见 [`mobile/CLAUDE.md`](mobile/CLAUDE.md)。AI 在哪个目录干活，就优先读哪份域宪法，本文件只放跨端通用铁律。
 
 ***
 

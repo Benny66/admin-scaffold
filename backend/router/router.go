@@ -34,6 +34,9 @@ func SetupRouter(r *gin.Engine) {
 	protected.GET("/auth/info", controllers.GetUserInfo)
 	protected.PUT("/auth/password", controllers.ChangePassword)
 
+	// 工作台（登录即可看的系统概览，见 mobile/CLAUDE.md 第 1 节）
+	protected.GET("/dashboard/summary", controllers.GetDashboardSummary)
+
 	// ==================== 系统管理（按权限码 RBAC 接线）====================
 	// 用户管理
 	userGroup := protected.Group("/users")

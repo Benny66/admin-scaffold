@@ -13,3 +13,12 @@ export const getSystemInfo = () => request.get('/system/info')
 
 // 字典
 export const getDictItemsByCode = (code) => request.get(`/dict/code/${code}`)
+
+// 工作台（登录后的落地页：今日统计 + 快捷操作，见 mobile/CLAUDE.md 第 1 节）
+export const getDashboardSummary = () => request.get('/dashboard/summary')
+
+// 用户
+export const getUserList = (params) => request.get('/users', { params })
+export const createUser = (data) => request.post('/users', data)
+export const getAllRoles = () => request.get('/roles/all')
+export const getDepartmentTree = () => request.get('/departments/tree')

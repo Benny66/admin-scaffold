@@ -53,6 +53,18 @@ export const useAppStore = defineStore('app', {
     isLoggedIn: (state) => !!state.userInfo && !!localStorage.getItem('token'),
     // 所有 logo 展示点共用同一个判断，避免每个组件各存一份失败状态
     logoAvailable: (state) => !!state.logo && !state.logoFailed,
+    // 与 PC 端 stores/app.js 同口径：isAdmin 直通，其余按权限码判定
+    isAdmin: (state) => !!(state.userInfo && state.userInfo.is_admin),
+    // 权限列表为空时放行：老会话（早期版本没存 permissions）或后端未下发时，
+    // 不该因为「数组空」就把工作台所有入口藏起来；权限只用于隐藏没权限的入口。
+    hasPermission(state) {
+      return (code) => {
+        if (!code) return true
+        if (state.isAdmin) return true
+        if (!state.permissions.length) return true
+        return state.permissions.includes(code)
+      }
+    },
   },
   actions: {
     setUserInfo(userInfo) {
