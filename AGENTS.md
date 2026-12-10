@@ -106,6 +106,7 @@ MUST NOT 提交：`*.db`、`*.exe`、`dist/`、`node_modules/`、`*.orig`、`*.r
 - 业务组件的 `.vue` / `.css` MUST NOT 裸写主色 hex（`#1989fa`、`#409eff`、`#3f6ef5`、`#1f6feb`、`#0d3b8c`、`#ecf5ff`），只能写 `var(--变量, fallback)`；由 `scripts/smoke-theme-consistency.mjs`（`make smoke-theme`）拦截。
 - 品牌信息（名称/logo/favicon/主题色）拉取入口：PC 在 `layout/Layout.vue`、移动端在 `App.vue`。MUST NOT 在页面级重复请求——不经过该容器的页面（如移动端列表/新增页）刷新后主题变量为空，按钮会退回组件默认色。
 - 无 logo、提取失败、提取异常三种情况 MUST 调 `applyDefaultTheme()` 注入统一默认主题，MUST NOT 用 `clearThemeVars()` 清空后交给各端 CSS fallback（那正是三处蓝并存的来源）。
+- 侧边栏这类深色导航区域 MUST 用 `--brand-to`（fallback `#0d3b8c`）作底色，MUST NOT 写固定 `#001529`；选中项竖条用 `--el-color-primary`，hover 用半透明白（EP 默认 hover 底色为浅蓝，在深色底上会闪白）。
 - `BRAND_CACHE_VERSION` 在变量族结构变化时 MUST +1，否则老用户命中旧缓存只会注入旧变量，表现为「升级了但没变」。
 
 改动主题相关代码 MUST 跑 `make smoke-theme` 与 `make test`。

@@ -17,8 +17,8 @@
         :default-active="$route.path"
         :collapse="isCollapse"
         router
-        background-color="#001529"
-        text-color="#a6adb4"
+        background-color="var(--brand-to, #0d3b8c)"
+        text-color="rgba(255, 255, 255, 0.72)"
         active-text-color="#ffffff"
         class="menu"
       >
@@ -209,7 +209,9 @@ onMounted(() => {
   height: 100%;
 }
 .aside {
-  background-color: #001529;
+  /* 品牌深色阶：换 logo 后侧边栏与主色同源（--brand-to 由 colorExtract 派生），
+     不再是固定死黑 #001529。 */
+  background-color: var(--brand-to, #0d3b8c);
   transition: width 0.3s;
   /* 纵向「固定 Logo 区 + 可滚动菜单区」：不再用 overflow: hidden 裁掉溢出的菜单 */
   display: flex;
@@ -243,7 +245,7 @@ onMounted(() => {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  /* 细滚动条：宽 6px、滑块半透明浅色、轨道透明，适配 #001529 深色底 */
+  /* 细滚动条：宽 6px、滑块半透明浅色、轨道透明，适配品牌深色底 */
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
@@ -266,6 +268,26 @@ onMounted(() => {
    故滚动条出现/消失不会引起侧边栏外框宽度抖动。 */
 .menu-empty {
   padding: 24px 0;
+}
+/* 选中项：浅白高亮 + 主色左竖条。
+   深色底上 EP 默认只用文字色区分选中态，视觉偏弱；竖条让当前位置一眼可见，
+   用 --el-color-primary 保证换 logo 后竖条跟着变。 */
+:deep(.el-menu-item.is-active) {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+:deep(.el-menu-item.is-active)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: var(--el-color-primary, #1f6feb);
+}
+/* hover 用半透明白：EP 默认 hover 底色是浅蓝 #ecf5ff，在深色侧边栏里会闪白 */
+:deep(.el-menu-item:hover),
+:deep(.el-sub-menu__title:hover) {
+  background-color: rgba(255, 255, 255, 0.08);
 }
 .header {
   background-color: #fff;

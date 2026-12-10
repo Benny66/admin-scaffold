@@ -1,0 +1,5 @@
+- [x] 1.1 `frontend/src/layout/Layout.vue`：`el-menu` 的 `background-color` 改为 `var(--brand-to, #0d3b8c)`，`text-color` 改为半透明白
+- [x] 1.2 同文件 `.aside` 底色改为 `var(--brand-to, #0d3b8c)`；选中项加半透明白底 + 主色 3px 左竖条；hover 改半透明白
+- [x] 1.3 `scripts/smoke-theme-consistency.mjs`：`#001529` 进禁止清单，新增「Layout.vue 必须用 --brand-to」断言
+- [x] 2.1 `make lint` / `cd frontend && npm run build` / `make smoke-theme` / `make test` 全绿
+- [x] 2.2 浏览器实测：有品牌色时侧边栏随 logo 变深蓝、竖条同主色；无品牌色时为 #0d3b8c

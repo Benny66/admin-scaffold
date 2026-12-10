@@ -18,7 +18,8 @@ const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(SCRIPTS_DIR, '..')
 
 // 主色清单：任何一处裸写都算违规。新增品牌相关色值时先想清楚是否该进主题变量。
-const BRAND_HEXES = ['#1989fa', '#409eff', '#3f6ef5', '#1f6feb', '#0d3b8c', '#ecf5ff']
+// #001529 是侧边栏原来的固定深色，现改为 --brand-to 派生，旧值一出现就是回退。
+const BRAND_HEXES = ['#1989fa', '#409eff', '#3f6ef5', '#1f6feb', '#0d3b8c', '#ecf5ff', '#001529']
 
 const SCAN_ROOTS = [
   path.join(ROOT, 'frontend/src'),
@@ -114,6 +115,16 @@ for (const rel of ['frontend/src/stores/app.js', 'mobile/src/stores/app.js']) {
   } else {
     ok(`${rel} 回退使用 applyDefaultTheme`)
   }
+}
+
+// ---- 5. 侧边栏底色跟随品牌深色阶 ----
+// 侧边栏是唯一不经过 bg-color 变量的深色区域，最容易在下一次改版里被写回死黑。
+const layoutPath = path.join(ROOT, 'frontend/src/layout/Layout.vue')
+const layoutCode = fs.readFileSync(layoutPath, 'utf8')
+if (layoutCode.includes('var(--brand-to')) {
+  ok('Layout.vue 侧边栏底色使用 --brand-to')
+} else {
+  fail('Layout.vue 侧边栏底色未使用 --brand-to：换 logo 后侧边栏与主色脱节')
 }
 
 if (failures) {
