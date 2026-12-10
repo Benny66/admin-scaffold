@@ -10,9 +10,12 @@
 const WHITE = '#ffffff'
 const BLACK = '#000000'
 
-// 回退主题色：无 logo 或提取失败时的期望呈现。
-// 注意：这两个常量是「回退应该长什么样」的单一真相，回退本身并不靠注入它们实现——
-// 见 clearThemeVars 的说明：回退 = 不注入，由各端 CSS 的 var() fallback 兜底。
+// 默认品牌色：无 logo / 提取失败 / 链路异常时注入的「统一默认主题」。
+//
+// 这两个常量现在是三端的单一真相：无品牌色时 applyDefaultTheme 会用它派生出
+// 全套变量（Element Plus + Vant + 渐变），而不是像旧实现那样「不注入、交给各端
+// CSS fallback」——后者会让 EP 默认 #409eff、登录渐变 #1f6feb、Vant #1989fa
+// 三种蓝同屏出现（fix-theme-consistency 的根因之一）。
 export const DEFAULT_PRIMARY = '#1f6feb'
 export const DEFAULT_BRAND_TO = '#0d3b8c'
 
@@ -262,6 +265,11 @@ export function deriveThemeVars(primaryHex) {
     '--el-color-primary-light-8': mixHex(primary, WHITE, LIGHT_8_WEIGHT),
     '--el-color-primary-light-9': mixHex(primary, WHITE, LIGHT_9_WEIGHT),
     '--el-color-primary-dark-2': mixHex(primary, BLACK, DARK_2_WEIGHT),
+    // Vant 4 的主色链：--van-primary-color 默认指向 var(--van-blue)，
+    // button/tag/checkbox/switch/tabbar 全部消费它。只注入 EP 变量会让移动端
+    // 「渐变跟着品牌色、按钮还是 Vant 蓝」，这是本次修复的核心缺口。
+    '--van-blue': primary,
+    '--van-primary-color': primary,
     '--brand-from': primary,
     '--brand-to': brandTo,
     '--brand-scrim-from': rgbaOf(primary, SCRIM_ALPHA_FROM),
@@ -286,12 +294,21 @@ export function applyThemeVars(vars) {
 }
 
 /**
- * 清除已注入的主题变量，回到「未注入」状态——这是回退路径的实现方式。
+ * 注入统一默认主题（无品牌色时使用）。
  *
- * 为什么不注入一组默认值：桌面端与移动端登录页的渐变起点本来就不同色
- * （#1f6feb vs #1989fa）。若回退时统一注入 #1f6feb，移动端会在「无 logo」
- * 这一默认配置下发生视觉变化，proposal 的「无破坏性 / 零配置开箱即用」就不成立。
- * 清干净后由各端 CSS 的 var(--x, 默认值) fallback 兜底，回退结果与现状逐像素一致。
+ * 无 logo / 提取失败 / 链路异常都走这里，而不是清空变量：清空会让各端退回自己的
+ * CSS fallback，桌面端 EP 默认 #409eff、两端登录渐变 #1f6feb、移动端 Vant #1989fa，
+ * 同一套界面出现三个蓝。注入默认值后主色只有本模块一个真相。
+ */
+export function applyDefaultTheme() {
+  applyThemeVars(deriveThemeVars(DEFAULT_PRIMARY))
+}
+
+/**
+ * 清除已注入的主题变量，回到「未注入」状态。
+ *
+ * 注意：正常回退路径已改为 applyDefaultTheme（见上），本函数保留给「卸载主题」
+ * 这类显式场景，不要在 applyBrandTheme 里继续使用。
  *
  * 键集合从 deriveThemeVars 现取，避免另维护一份常量清单而与之漂移。
  */

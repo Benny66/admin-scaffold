@@ -58,7 +58,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { login } from '@/api'
@@ -124,9 +124,7 @@ async function handleLogin() {
   }
 }
 
-onMounted(() => {
-  appStore.fetchSystemInfo()
-})
+// 品牌信息由 App.vue 统一拉取，登录页不再重复请求
 </script>
 
 <style scoped>
@@ -152,10 +150,11 @@ onMounted(() => {
   padding: 24px;
   overflow: hidden;
   /* 无背景图时的兜底：渐变（scrim 仅在有图时叠加）。
-     色源取注入到 :root 的品牌变量，未注入时回退移动端现有的 #1989fa → #0d3b8c。 */
+     色源取注入到 :root 的品牌变量；fallback 与桌面端统一为 #1f6feb → #0d3b8c，
+     未注入时两端也是同一个默认色（fix-theme-consistency）。 */
   background: linear-gradient(
     135deg,
-    var(--brand-from, #1989fa) 0%,
+    var(--brand-from, #1f6feb) 0%,
     var(--brand-to, #0d3b8c) 100%
   );
 }

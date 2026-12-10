@@ -67,7 +67,7 @@ func Test_ColorExtractExportsMatchAcrossEnds(t *testing.T) {
 	}
 
 	// spec 点名的核心能力，缺一个即视为该端未接入
-	required := []string{"extractDominantColor", "deriveThemeVars", "applyThemeVars", "DEFAULT_PRIMARY", "DEFAULT_BRAND_TO"}
+	required := []string{"extractDominantColor", "deriveThemeVars", "applyThemeVars", "applyDefaultTheme", "DEFAULT_PRIMARY", "DEFAULT_BRAND_TO"}
 
 	exports := make([][]string, len(ends))
 	for i, end := range ends {
@@ -116,6 +116,62 @@ func Test_ColorExtractExportsMatchAcrossEnds(t *testing.T) {
 		if !exportHas(desktop, name) {
 			t.Errorf("colorExtract 导出不一致：移动端有 %s，桌面端缺失——两端必须提供相同接口。"+
 				"桌面端导出：%s；移动端导出：%s", name, strings.Join(desktop, ", "), strings.Join(mobile, ", "))
+		}
+	}
+}
+
+// Test_ColorExtractDerivesVantVars 提取出的主题必须同时喂给 Element Plus 与 Vant。
+//
+// 背景（openspec fix-theme-consistency）：deriveThemeVars 最初只派生
+// --el-color-primary* 与 --brand-*，移动端 Vant 的 --van-primary-color 一直停在
+// 默认蓝，于是品牌色提取后出现「登录页渐变是品牌色、按钮还是 #1989fa」的割裂。
+// 只比对两端字节一致挡不住这种「两端一致地少派生了变量」，故单独断言变量族。
+func Test_ColorExtractDerivesVantVars(t *testing.T) {
+	paths := map[string]string{
+		"桌面端": filepath.Join(projectRoot(), "frontend", "src", "utils", "colorExtract.js"),
+		"移动端": filepath.Join(projectRoot(), "mobile", "src", "utils", "colorExtract.js"),
+	}
+	// Vant 4 的按钮/标签/开关/tabbar 选中态最终都读 --van-primary-color，
+	// 而它默认是 var(--van-blue)，两个都派生才算真正接管。
+	required := []string{"'--van-blue'", "'--van-primary-color'"}
+
+	for end, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("读取 %s 失败: %v", path, err)
+		}
+		src := string(data)
+		for _, want := range required {
+			if !strings.Contains(src, want) {
+				t.Errorf("%s的 colorExtract.js 未派生 %s——移动端 Vant 组件会停留在默认蓝，"+
+					"与桌面端 Element Plus 主色割裂", end, want)
+			}
+		}
+	}
+}
+
+// Test_StoreFallbackUsesDefaultTheme 品牌色缺失/提取失败时必须注入统一默认主题，
+// 不能用 clearThemeVars 把变量清空后各自退回 CSS fallback——那正是三处蓝并存的来源。
+func Test_StoreFallbackUsesDefaultTheme(t *testing.T) {
+	paths := map[string]string{
+		"桌面端": filepath.Join(projectRoot(), "frontend", "src", "stores", "app.js"),
+		"移动端": filepath.Join(projectRoot(), "mobile", "src", "stores", "app.js"),
+	}
+	clearCallRe := regexp.MustCompile(`\bclearThemeVars\s*\(\s*\)`)
+
+	for end, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("读取 %s 失败: %v", path, err)
+		}
+		src := string(data)
+		if clearCallRe.MatchString(src) {
+			t.Errorf("%s的 stores/app.js 仍在调用 clearThemeVars()：回退路径必须用 "+
+				"applyDefaultTheme() 注入统一默认主题", end)
+		}
+		if !strings.Contains(src, "applyDefaultTheme(") {
+			t.Errorf("%s的 stores/app.js 未调用 applyDefaultTheme()：无品牌色时两端会各自"+
+				"退回不同的 CSS fallback", end)
 		}
 	}
 }

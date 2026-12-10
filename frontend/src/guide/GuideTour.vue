@@ -227,7 +227,7 @@ onBeforeUnmount(() => {
   position: absolute;
   border-radius: 8px;
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
-  outline: 2px solid var(--el-color-primary, #409eff);
+  outline: 2px solid var(--el-color-primary, #1f6feb);
   outline-offset: 2px;
   pointer-events: none;
   transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, height 0.18s ease;
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
 
 .guide-finger {
   position: absolute;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary, #1f6feb);
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
   pointer-events: none;
   transition: left 0.18s ease, top 0.18s ease;
@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
 .guide-progress {
   flex: none;
   font-size: 12px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary, #1f6feb);
   background: var(--el-color-primary-light-9, #ecf5ff);
   border-radius: 10px;
   padding: 1px 8px;

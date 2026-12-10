@@ -122,7 +122,7 @@ function handleAction(item) {
 }
 
 onMounted(async () => {
-  appStore.fetchSystemInfo()
+  // 品牌信息由 App.vue 统一拉取，这里只管业务统计
   await loadSummary()
 })
 
@@ -137,7 +137,13 @@ onActivated(loadSummary)
 }
 .hero {
   padding: 20px 16px 24px;
-  background: linear-gradient(135deg, #1989fa, #3f6ef5);
+  /* 与登录页同一套品牌渐变：主色由 logo 提取后注入 --brand-from/--brand-to，
+     写死 #1989fa 会让 hero 永远停在 Vant 蓝，和按钮/登录页割裂。 */
+  background: linear-gradient(
+    135deg,
+    var(--brand-from, #1f6feb) 0%,
+    var(--brand-to, #0d3b8c) 100%
+  );
   background-size: cover;
   background-position: center;
   color: #fff;

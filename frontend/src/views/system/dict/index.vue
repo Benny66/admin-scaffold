@@ -465,6 +465,7 @@ onMounted(() => {
 }
 
 :deep(.current-type-row) {
-  background-color: #ecf5ff !important;
+  /* 选中行高亮跟随主题色（写死 #ecf5ff 在换品牌色后仍是浅蓝，与主色脱节） */
+  background-color: var(--el-color-primary-light-9, #ecf5ff) !important;
 }
 </style>

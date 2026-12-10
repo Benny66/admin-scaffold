@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { getSystemInfo } from '@/api'
 import {
   applyThemeVars,
-  clearThemeVars,
+  applyDefaultTheme,
   deriveThemeVars,
   extractDominantColor,
 } from '@/utils/colorExtract'
@@ -10,7 +10,11 @@ import {
 // BRAND_CACHE_VERSION 缓存结构版本。deriveThemeVars 的输出结构或算法变化时 +1，
 // 让老缓存整体失效——design D5 只覆盖了「换 logo 自动失效」，管不到基座升级后
 // 旧缓存把旧算法算出的色值钉死在本地。
-const BRAND_CACHE_VERSION = 'v1'
+//
+// v2：变量族新增 --van-blue / --van-primary-color（fix-theme-consistency）。
+// 不升版的话，老用户命中 v1 缓存只会注入 EP 变量，Vant 按钮继续是默认蓝，
+// 表现为「升级了但移动端没变」。
+const BRAND_CACHE_VERSION = 'v2'
 
 // brandCacheKey 把 logo URL 编进缓存 key：换 logo 文件名即自动失效重算（design D5）。
 function brandCacheKey(logoUrl) {
@@ -117,10 +121,11 @@ export const useAppStore = defineStore('app', {
       // 免得图片加载拖慢品牌信息渲染），故必须自己吞掉所有异常——否则会产生
       // unhandled rejection，且主题变量停在半注入状态。
       try {
-        // 回退 = 不注入：清掉可能残留的变量，交回各端 CSS 的 var() fallback。
-        // 不注入默认蓝色是因为两端渐变起点本就不同色，统一注入会让移动端变色。
+        // 无 logo：注入统一默认主题（applyDefaultTheme），而不是清空变量。
+        // 清空会让两端退回各自的 CSS fallback，出现 EP #409eff / Vant #1989fa /
+        // 渐变 #1f6feb 三个蓝并存（fix-theme-consistency）。
         if (!logoUrl) {
-          clearThemeVars()
+          applyDefaultTheme()
           return
         }
 
@@ -135,7 +140,7 @@ export const useAppStore = defineStore('app', {
         const primary = await extractDominantColor(logoUrl)
         // 提取失败（纯灰 / 全透明 / 加载失败）与无 logo 同路径回退
         if (!primary) {
-          clearThemeVars()
+          applyDefaultTheme()
           return
         }
 
@@ -143,7 +148,7 @@ export const useAppStore = defineStore('app', {
         applyThemeVars(vars)
         writeBrandCache(cacheKey, vars)
       } catch (e) {
-        clearThemeVars()
+        applyDefaultTheme()
       }
     },
     async fetchSystemInfo() {

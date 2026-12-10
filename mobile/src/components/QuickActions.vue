@@ -47,13 +47,15 @@ defineEmits(['action'])
   text-align: center;
   border-radius: 14px;
   font-size: 22px;
-  color: #1989fa;
-  background: #ecf5ff;
+  /* 主色只走主题变量：品牌色从 logo 提取后这里必须跟着变，
+     写死 #1989fa 会出现「渐变是品牌色、宫格还是 Vant 蓝」的割裂。 */
+  color: var(--van-primary-color, #1989fa);
+  background: var(--el-color-primary-light-9, #ecf5ff);
 }
 /* 主操作（开单 / 新增）：实心色块，视觉上一眼能抓住 */
 .action-icon.primary {
   color: #fff;
-  background: #1989fa;
+  background: var(--van-primary-color, #1989fa);
 }
 .action-title {
   font-size: 12px;

@@ -1,6 +1,8 @@
 # Spec: brand-color-extract
 
-从 logo 图片提取主色并派生全站主题变量族的能力：Canvas 像素采样、色相分桶取众数、饱和度/亮度过滤、Element Plus 变体派生、localStorage 缓存、失败回退。
+## Purpose
+
+从 logo 图片提取主色并派生全站主题变量族的能力：Canvas 像素采样、色相分桶取众数、饱和度/亮度过滤、Element Plus 与 Vant 双体系变量派生、localStorage 缓存、失败回退统一默认主题。目标是「换一张 logo，两端所有主色落点一起变」，不允许任何一处颜色脱离主题变量独立存在。
 
 ## Requirements
 
@@ -36,35 +38,15 @@
 
 ### Requirement: 派生 Element Plus 主题变量族
 
-系统 MUST 提供函数 `deriveThemeVars(primary)`，从主色 hex 派生 Element Plus 所需的 CSS 变量族。MUST 生成以下变量：
-- `--el-color-primary`：主色本身。
-- `--el-color-primary-light-3`：主色与白色混合，白色占 30%。
-- `--el-color-primary-light-5`：主色与白色混合，白色占 50%。
-- `--el-color-primary-light-7`：主色与白色混合，白色占 70%。
-- `--el-color-primary-light-8`：主色与白色混合，白色占 80%。
-- `--el-color-primary-light-9`：主色与白色混合，白色占 90%。
-- `--el-color-primary-dark-2`：主色与黑色混合，黑色占 20%。
-- `--brand-from`：主色本身（登录页渐变起点）。
-- `--brand-to`：主色与黑色混合，黑色占 30%（登录页渐变终点）。
-- `--brand-scrim-from`：主色加 0.72 透明度（登录页品牌区遮罩起点）。
-- `--brand-scrim-to`：`--brand-to` 的颜色加 0.85 透明度（遮罩终点）。
+`deriveThemeVars` MUST 派生 Element Plus 的 `--el-color-primary` 及其 light/dark 变体与 `--brand-*`；并 MUST 同时派生 Vant 的主色变量 `--van-blue` 与 `--van-primary-color`，取值均为主色——移动端 Vant 组件的按钮、标签、开关、tabbar 选中态最终都读这两个变量，只派生 Element Plus 一侧会让移动端停留在 `#1989fa`。
 
-混合 MUST 在 RGB 线性空间完成：`result = color × (1 − weight) + target × weight`。
+#### Scenario: 品牌色变化后 Vant 组件跟随
+- **WHEN** 从 logo 提取到主色 `#c0392b` 并注入
+- **THEN** `van-button[type=primary]` 背景、`van-tag`、`van-checkbox` 选中框、`van-switch` 打开态、`van-tabbar` 选中项均为 `#c0392b`，不再是 `#1989fa`
 
-> **口径说明：** 上述权重与 Element Plus 的 SCSS 派生保持一致（`mix(white, $color, N)`），
-> 可用 EP 默认主色 `#409eff` 自检：light-3 应得 `#79bbff`、dark-2 应得 `#337ecc`。
-> 早期草稿把 light-3 写作「主色与白色按 3:7 混合」，按字面（主色占 3）实现会得到 70% 白，
-> 与 EP 原生值不符，且 dark-2 会暗到接近全黑，故以 EP 原生派生为准。
-
-#### Scenario: 生成完整变量族
-
-- **WHEN** 传入主色 `#3b82f6`
-- **THEN** 返回包含上述全部键值对的对象
-
-#### Scenario: 亮色 logo 的主色被钳制
-
-- **WHEN** 提取的主色明度过高（L > 0.6）
-- **THEN** 在派生前将其明度钳制到 0.5，避免 light-9 变体几乎不可见
+#### Scenario: 品牌色与 Element Plus 一致
+- **WHEN** 同一主色注入后对比 PC 与移动端
+- **THEN** Element Plus 主按钮与 Vant 主按钮为同一颜色
 
 ### Requirement: 注入主题变量到 :root
 
@@ -110,30 +92,23 @@
 
 ### Requirement: 提取失败时回退默认蓝色
 
-当 `extractDominantColor` 返回 null、`logo` 字段为空、或 `applyBrandTheme` 抛出任何异常时，系统 MUST 回退到默认蓝色主题。
+当 `extractDominantColor` 返回 null、`logo` 字段为空、或 `applyBrandTheme` 抛出任何异常时，系统 MUST 注入一套**统一的默认品牌主题**，而不是撤销变量交给各端 CSS fallback。
 
-回退 MUST 以「不注入」的方式实现：`applyBrandTheme` 调用 `clearThemeVars()` 撤销已注入的变量后直接返回，**不得**注入一组默认值。默认外观由消费方 CSS 的 `var(--x, <默认值>)` fallback 兜底：
+默认主题 MUST 由 `deriveThemeVars(DEFAULT_PRIMARY)` 生成，其中 `DEFAULT_PRIMARY` 为 `#1f6feb`、派生的 `--brand-to` 为 `#0d3b8c`；桌面端与移动端 MUST 使用同一组默认值。
 
-- 桌面端 `--brand-from` fallback `#1f6feb`、`--brand-to` fallback `#0d3b8c`
-- 移动端 `--brand-from` fallback `#1989fa`、`--brand-to` fallback `#0d3b8c`
-- Element Plus 主色未注入时沿用 EP 自带的 `#409eff`
+**理由（推翻原「不注入」口径）**：原口径追求「回退结果与改动前逐像素一致」，代价是同一个主色被三处各写一遍——桌面端 Element Plus 默认 `#409eff`、两端登录页 fallback `#1f6feb` / `#1989fa`。品牌色一旦提取成功，按钮与登录渐变还会分别走两套变量，割裂更明显。统一注入后，主色只有 `deriveThemeVars` 一个真相。
 
-**理由**：桌面端与移动端登录页的渐变起点本来就不同色（`#1f6feb` vs `#1989fa`）。若回退时统一注入 `#1f6feb`，移动端会在「无 logo」这一默认配置下发生视觉变化，「无破坏性 / 零配置开箱即用」目标即不成立；同理，注入 `--el-color-primary: #1f6feb` 会把 EP 默认的 `#409eff` 按钮色一并改掉。交给各端自己的 CSS fallback，回退结果才与现状逐像素一致。
+#### Scenario: 无 logo 时使用默认主题
+- **WHEN** `/api/system/info` 返回的 `logo` 为空
+- **THEN** 不执行 Canvas 提取，直接注入默认主题；桌面端主按钮、移动端主按钮与两端登录渐变均为 `#1f6feb`
 
-#### Scenario: 无 logo 时回退
+#### Scenario: 提取失败时使用默认主题
+- **WHEN** `extractDominantColor` 返回 null（图加载失败 / 纯灰 / 全透明）
+- **THEN** 注入默认主题，全站主色为 `#1f6feb`，不残留上一次的旧变量
 
-- **WHEN** `GetSystemInfo` 返回空 `logo` 字段
-- **THEN** 不执行 Canvas 提取，且不注入任何主题变量；各端 CSS fallback 生效，视觉与改动前完全一致
-
-#### Scenario: 提取失败时回退
-
-- **WHEN** logo 存在但提取结果为 null（纯灰、加载失败）
-- **THEN** 同上不注入，全站呈现各端默认蓝色
-
-#### Scenario: 已注入后回退
-
-- **WHEN** 先前已注入品牌形象变量，随后 `logo` 被移除或提取失败
-- **THEN** 已注入的变量被 `clearThemeVars()` 撤销，回到未注入状态，而非残留旧品牌色
+#### Scenario: 已注入后切换品牌
+- **WHEN** 先从有色 logo 提取成功，随后配置改为无 logo
+- **THEN** 默认主题覆盖旧值，不出现两套变量混用的中间态
 
 ### Requirement: 桌面端与移动端共享提取逻辑
 
@@ -150,3 +125,19 @@
 
 - **WHEN** 只修改了 `frontend/src/utils/colorExtract.js` 而未同步 `mobile/src/utils/colorExtract.js`
 - **THEN** `make test` 中的 guard 测试失败并指出两端文件内容不一致
+
+### Requirement: 组件样式 MUST NOT 硬编码主色
+
+两端业务组件的 `.vue` / `.css` MUST NOT 直接写主色 hex（`#1989fa`、`#409eff`、`#3f6ef5` 等）；必须通过主题变量引用，允许写成 `var(--brand-from, #1f6feb)` 这种**带 fallback 的变量引用**。
+
+#### Scenario: 主操作宫格使用变量
+- **WHEN** 查看 `mobile/src/components/QuickActions.vue` 的主操作格
+- **THEN** 背景为 `var(--van-primary-color, #1989fa)`、浅色底为 `var(--el-color-primary-light-9, #ecf5ff)`，不出现裸 `#1989fa`
+
+#### Scenario: 工作台 hero 使用品牌渐变
+- **WHEN** 查看 `mobile/src/views/Home.vue` 的 hero
+- **THEN** 渐变为 `var(--brand-from, …)` → `var(--brand-to, …)`，与登录页同源
+
+#### Scenario: 护栏拦住硬编码
+- **WHEN** 有人在 `.vue` 中写 `background: #1989fa`
+- **THEN** `make smoke-theme` 失败并指出文件与行号
