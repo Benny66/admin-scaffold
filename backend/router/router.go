@@ -29,6 +29,10 @@ func SetupRouter(r *gin.Engine) {
 	protected := api.Group("")
 	protected.Use(middleware.JWTAuth())
 	protected.Use(middleware.OperationLogger())
+	// 演示模式写操作拦截：必须挂在 JWT 之后（要知道是谁）、在业务路由之前（一处覆盖全部）。
+	// 关闭演示模式时该中间件直接放行，所以无条件挂载；新模块只要注册在 protected
+	// 组下就自动受保护，不需要作者知道演示模式存在（见根 AGENTS.md 第 7 节）。
+	protected.Use(middleware.DemoGuard())
 
 	// 用户相关（当前用户自身信息，无需权限码，JWT 即可）
 	protected.GET("/auth/info", controllers.GetUserInfo)

@@ -71,3 +71,30 @@ MUST NOT 提交：`*.db`、`*.exe`、`dist/`、`node_modules/`、`*.orig`、`*.r
 
 - 该约束由 ESLint 自定义规则 `eslint-rules/no-id-input.js` 强制（`make lint` 报红，三端 `.vue` 全生效）。表格列展示 `prop="dept_id"`、`el-select`/`el-tree-select` 绑定同名变量均允许——规则只拦输入框。
 
+## 7. 演示模式（demo-mode）
+
+基座对外演示时是「只给看不给改」：数据不能被改乱，演示账号不能被改掉密码。这条规则 MUST 自动覆盖**以后新加的业务模块**，所以限制做在中间件里，而不是每个控制器里各判一次。
+
+- 开关：`config.yaml` 的 `demo.enabled`，可用环境变量 `BASE_BACKEND_DEMO=true` 覆盖；默认 `false`，关闭时行为 MUST 与未引入该能力时完全一致。
+
+- 拦截矩阵（由 `middleware.DemoGuard` 实现，所有规则集中在 `backend/middleware/demo.go` 顶部的三张表里，禁止写 if 链）：
+
+  | 资源段 | GET | POST | PUT / PATCH | DELETE |
+  | --- | --- | --- | --- | --- |
+  | `users` / `roles` / `permissions` / `departments` / `logs` | 放行 | 拦截 | 拦截 | 拦截 |
+  | `dict` | 放行 | 放行 | 拦截 | 拦截 |
+  | 其他（业务模块） | 放行 | 放行 | 放行 | 拦截 |
+  | `auth/password` | — | — | 拦截 | — |
+  | `auth/logout` | — | 放行 | — | — |
+
+- 新增路由 MUST 注册在 `router.go` 的 `protected` 组下（`DemoGuard` 挂在该组，一处覆盖全部）。直接注册到 `api` 公开组且含写方法的，视为违反本条。
+
+- 语义上是删除、但 HTTP 方法是 `POST` 的破坏性接口（如退款、清空、重置、批量撤销），MUST 在 `demo.go` 的规则表里显式登记，不得依赖「POST 放行」的默认策略。
+
+- 拦截 MUST 走 `utils.Locked`（HTTP 423 + 中文原因）。MUST NOT 用 `utils.Forbidden`（403）：三端共享请求工厂会把 403 归一成「没有权限执行此操作」，用户会误以为账号有问题。
+
+- 前端 MUST NOT 隐藏写操作按钮或自建「演示模式」判断来绕过。口径是**保留按钮、点击提示**，服务端是唯一防线；`/api/system/info` 的 `demo_mode` 只用于标识与埋点。
+
+- 改动演示逻辑 MUST 跑 `make test`（`middleware/demo_test.go` 覆盖矩阵）与 `make smoke-demo`（真实进程验证中间件确实挂上）；只跑单测不足以证明挂载生效。
+
+

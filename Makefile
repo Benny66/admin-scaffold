@@ -1,7 +1,7 @@
 # Base 脚手架统一入口：AI 只需记住 make <target>，无需记忆零散脚本路径。
 # 目标：test / lint / smoke / gen / build / dev
 
-.PHONY: test lint smoke smoke-guide smoke-list smoke-shared smoke-report smoke-dev smoke-mobile smoke-workbench sync-shared gen init build dev dev-backend dev-frontend dev-mp build-mp
+.PHONY: test lint smoke smoke-guide smoke-list smoke-shared smoke-report smoke-dev smoke-mobile smoke-workbench smoke-demo sync-shared gen init build dev dev-backend dev-frontend dev-mp build-mp
 
 # 后端全部测试（含 internal/guard 架构护栏）
 test:
@@ -50,6 +50,10 @@ smoke-mobile:
 # 移动端工作台契约：三段式组件、快捷操作 to 必须有真实路由、权限码必须与后端种子一致
 smoke-workbench:
 	node scripts/smoke-mobile-workbench.mjs
+
+# 演示模式：以 BASE_BACKEND_DEMO=true 起真实服务，验系统管理只读/字典可增不可删/密码禁改/登出可用
+smoke-demo:
+	bash scripts/smoke-demo-mode.sh
 
 # 生成新模块骨架（用法：make gen name=<模块名> [group=<分组 path>]）
 #   - 不传 group：自建分组（path=<复数>，首叶子 path:''，URL 为 /<复数>）

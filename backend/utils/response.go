@@ -77,6 +77,21 @@ func Forbidden(c *gin.Context, msg string) {
 	c.Abort()
 }
 
+// Locked 资源被锁定响应（HTTP 423）。
+//
+// 与 403 刻意分开：403 表示「你没有这个权限」，423 表示「这个资源当前不允许改」——
+// 典型场景是演示模式（demo-mode）。三端共享请求工厂对 403 会把文案归一成
+// 「没有权限执行此操作」，只有非 403 的 4xx 才会把服务端 message 原样透出，
+// 所以演示模式的提示必须走这里，否则前端会提示成权限问题。
+func Locked(c *gin.Context, msg string) {
+	c.JSON(http.StatusLocked, Response{
+		Code:    http.StatusLocked,
+		Message: msg,
+		Data:    nil,
+	})
+	c.Abort()
+}
+
 // SuccessPage 分页成功响应
 func SuccessPage(c *gin.Context, list interface{}, total int64, page, pageSize int) {
 	c.JSON(http.StatusOK, Response{

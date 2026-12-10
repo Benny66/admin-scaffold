@@ -18,6 +18,18 @@ type Config struct {
 	Database DatabaseConfig `yaml:"database"`
 	JWT      JWTConfig      `yaml:"jwt"`
 	Wechat   WechatConfig   `yaml:"wechat"`
+	Demo     DemoConfig     `yaml:"demo"`
+}
+
+// DemoConfig 演示模式配置
+//
+// 开启后由 middleware.DemoGuard 拦截写操作（系统管理只读、字典可增不可删、
+// 其余业务可增改不可删、密码不可改），见根 AGENTS.md 第 7 节与
+// openspec/specs/demo-mode/spec.md。
+//
+// 默认关闭：老项目升级后不配这项，行为与升级前完全一致。
+type DemoConfig struct {
+	Enabled bool `yaml:"enabled"`
 }
 
 // WechatConfig 微信小程序登录配置（仅 mp-login 使用）
@@ -127,6 +139,9 @@ func init() {
 			AppID:  "",
 			Secret: "",
 		},
+		Demo: DemoConfig{
+			Enabled: false,
+		},
 	}
 
 	// 尝试从 YAML 配置文件加载
@@ -154,6 +169,15 @@ func init() {
 			GlobalConfig.JWT.ExpireSeconds = i
 		}
 	}
+	// 演示模式开关：env 优先于 config.yaml，便于 CI / 临时演示容器一键开启
+	if v := os.Getenv("BASE_BACKEND_DEMO"); v != "" {
+		on, err := strconv.ParseBool(v)
+		if err != nil {
+			log.Printf("[启动] BASE_BACKEND_DEMO=%q 无法解析为布尔值，忽略该项", v)
+		} else {
+			GlobalConfig.Demo.Enabled = on
+		}
+	}
 
 	// SQLite 相对路径解析（基于可执行文件目录）
 	if GlobalConfig.Database.Type == "sqlite" {
@@ -166,6 +190,13 @@ func init() {
 		secretMask = secretMask[:4] + "***"
 	}
 	log.Printf("[启动] JWT 配置: expire_seconds=%d, secret=%s", GlobalConfig.JWT.ExpireSeconds, secretMask)
+
+	// 演示模式必须在启动日志里可见：否则「为什么删除按钮报 423」要查半天配置
+	if GlobalConfig.Demo.Enabled {
+		log.Printf("[启动] 演示模式已开启：系统管理只读、字典仅可新增、业务数据禁止删除、密码不可修改")
+	} else {
+		log.Printf("[启动] 演示模式关闭")
+	}
 }
 
 // yamlFile YAML 配置文件结构（用于反序列化）
@@ -205,6 +236,10 @@ type yamlFile struct {
 		AppID  string `yaml:"app_id"`
 		Secret string `yaml:"secret"`
 	} `yaml:"wechat"`
+	Demo struct {
+		// 用指针区分「没写」与「写了 false」：只有显式配置才覆盖默认值
+		Enabled *bool `yaml:"enabled"`
+	} `yaml:"demo"`
 }
 
 // loadYAMLConfig 从 config.yaml 加载配置
@@ -294,6 +329,9 @@ func loadYAMLConfig() {
 	}
 	if yf.Wechat.Secret != "" {
 		GlobalConfig.Wechat.Secret = yf.Wechat.Secret
+	}
+	if yf.Demo.Enabled != nil {
+		GlobalConfig.Demo.Enabled = *yf.Demo.Enabled
 	}
 
 	log.Printf("已加载配置文件: %s", configPath)

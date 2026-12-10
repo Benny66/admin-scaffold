@@ -46,6 +46,9 @@ export const useAppStore = defineStore('app', {
     footer: localStorage.getItem('footer') || '',
     loginBg: localStorage.getItem('loginBg') || '',
     loginBgMobile: localStorage.getItem('loginBgMobile') || '',
+    // 演示模式标识（后端 demo.enabled）。不据此隐藏按钮——口径是「保留按钮、
+    // 点击由服务端 423 提示」，这里只用于标识与埋点，见 AGENTS.md 第 7 节。
+    demoMode: localStorage.getItem('demoMode') === '1',
     // logo 加载失败标记（如 config 配了但文件不存在）。不持久化：补上文件后刷新即恢复。
     logoFailed: false,
   }),
@@ -99,6 +102,10 @@ export const useAppStore = defineStore('app', {
       this.loginBgMobile = loginBgMobile
       localStorage.setItem('loginBgMobile', loginBgMobile)
     },
+    setDemoMode(on) {
+      this.demoMode = !!on
+      localStorage.setItem('demoMode', this.demoMode ? '1' : '0')
+    },
     // 任一展示点加载失败即标记，其余展示点随之回退到文字，不再产生破图
     markLogoFailed() {
       this.logoFailed = true
@@ -143,13 +150,14 @@ export const useAppStore = defineStore('app', {
       try {
         const res = await getSystemInfo()
         if (res.code === 200 && res.data) {
-          const { name, subtitle, logo, favicon, footer, login_bg, login_bg_mobile } = res.data
+          const { name, subtitle, logo, favicon, footer, login_bg, login_bg_mobile, demo_mode } = res.data
           this.setSystemName(name || 'Base Admin')
           this.setSubtitle(subtitle || '')
           this.setLogo(logo || '')
           this.setFooter(footer || '')
           this.setLoginBg(login_bg || '')
           this.setLoginBgMobile(login_bg_mobile || '')
+          this.setDemoMode(demo_mode)
           // 品牌色派生必须在拿到 logo 之后：无 logo / 提取失败都回退默认蓝色
           this.applyBrandTheme(logo || '')
           // 运行时覆盖浏览器标签页标题（index.html 的 title 是中性占位）

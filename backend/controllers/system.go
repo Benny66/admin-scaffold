@@ -34,6 +34,8 @@ func GetSystemInfo(c *gin.Context) {
 		"footer":          app.Footer,
 		"login_bg":        staticURL(app.LoginBg),
 		"login_bg_mobile": staticURL(app.LoginBgMobile),
+		// 演示模式标识：前端可据此做标识/埋点，真正的拦截在 middleware.DemoGuard
+		"demo_mode": config.GlobalConfig.Demo.Enabled,
 	})
 }
 
