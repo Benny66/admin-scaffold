@@ -98,3 +98,15 @@ MUST NOT 提交：`*.db`、`*.exe`、`dist/`、`node_modules/`、`*.orig`、`*.r
 - 改动演示逻辑 MUST 跑 `make test`（`middleware/demo_test.go` 覆盖矩阵）与 `make smoke-demo`（真实进程验证中间件确实挂上）；只跑单测不足以证明挂载生效。
 
 
+## 8. 主题色（theme-consistency）
+
+全站主色只有 `frontend/src/utils/colorExtract.js` 一个真相（`DEFAULT_PRIMARY`）；两端文件 MUST 逐字节一致，由 `internal/guard/color_extract_test.go` 强制。
+
+- `deriveThemeVars` MUST 同时派生两套变量：Element Plus 的 `--el-color-primary*` / `--brand-*`，以及 Vant 的 `--van-blue` / `--van-primary-color`。只派生前者会让移动端按钮、标签、开关、tabbar 停在 `#1989fa`。
+- 业务组件的 `.vue` / `.css` MUST NOT 裸写主色 hex（`#1989fa`、`#409eff`、`#3f6ef5`、`#1f6feb`、`#0d3b8c`、`#ecf5ff`），只能写 `var(--变量, fallback)`；由 `scripts/smoke-theme-consistency.mjs`（`make smoke-theme`）拦截。
+- 品牌信息（名称/logo/favicon/主题色）拉取入口：PC 在 `layout/Layout.vue`、移动端在 `App.vue`。MUST NOT 在页面级重复请求——不经过该容器的页面（如移动端列表/新增页）刷新后主题变量为空，按钮会退回组件默认色。
+- 无 logo、提取失败、提取异常三种情况 MUST 调 `applyDefaultTheme()` 注入统一默认主题，MUST NOT 用 `clearThemeVars()` 清空后交给各端 CSS fallback（那正是三处蓝并存的来源）。
+- `BRAND_CACHE_VERSION` 在变量族结构变化时 MUST +1，否则老用户命中旧缓存只会注入旧变量，表现为「升级了但没变」。
+
+改动主题相关代码 MUST 跑 `make smoke-theme` 与 `make test`。
+
